@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: "Plus Jakarta Sans", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #b8c4d4 !important;
+    font-weight: 400 !important;
+    opacity: 1;
+  }
+}
+
+/* Rirekisho formal document styling (matches Google Sheet Times New Roman + Japanese Mincho/Serif) */
+.rirekisho-sheet {
+  font-family: "Times New Roman", "Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", "MS PMincho", serif;
+  color: #0f172a;
+  line-break: strict;
+  word-break: break-word;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.rirekisho-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background-color: #ffffff;
+}
+
+.rirekisho-table th,
+.rirekisho-table td {
+  border: 1px solid #1e293b;
+  padding: 4px 5px;
+  vertical-align: middle;
+  line-height: 1.38;
+  overflow-wrap: break-word;
+}
+
+.rirekisho-label-green {
+  background-color: #e2efd9 !important;
+  font-weight: 700;
+  text-align: center;
+}
+
+.rirekisho-label-blue {
+  background-color: #d9e2f3 !important;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Subtle polished scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Print / Save-as-PDF A4 layout */
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+  }
+
+  .rirekisho-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+  }
+
+  .rirekisho-table tr {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
