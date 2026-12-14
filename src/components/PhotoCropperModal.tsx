@@ -1,24 +1,29 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, RotateCcw, Upload, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { getDict } from '../i18n';
+import type { UiLang } from '../types/rirekisho';
 
 interface PhotoCropperModalProps {
   isOpen: boolean;
+  uiLang: UiLang;
   initialFile?: File | null;
   onClose: () => void;
   onSave: (dataUrl: string) => void;
 }
 
 const FRAME_W = 240;
-const FRAME_H = 320; // Exact 3:4 Japanese Rirekisho portrait ratio
+const FRAME_H = 320;
 const EXPORT_W = 360;
 const EXPORT_H = 480;
 
 export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
   isOpen,
+  uiLang,
   initialFile,
   onClose,
   onSave,
 }) => {
+  const t = getDict(uiLang).cropper;
   const [imgSrc, setImgSrc] = useState<string>('');
   const [imgNatural, setImgNatural] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [zoom, setZoom] = useState<number>(1);
@@ -59,7 +64,6 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
     setOffset({ x: 0, y: 0 });
   };
 
-  // Compute cover base dimensions inside 240x320 frame
   const baseScale =
     imgNatural.w > 0 && imgNatural.h > 0
       ? Math.max(FRAME_W / imgNatural.w, FRAME_H / imgNatural.h)
@@ -123,7 +127,6 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(imgRef.current, drawX, drawY, drawW, drawH);
 
-    // Auto-compressed JPEG (~40-80 KB) so Excel .xlsx never hits size limits!
     const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
     onSave(dataUrl);
     onClose();
@@ -136,10 +139,8 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
       <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div>
-            <h3 className="text-base font-bold text-slate-900">Crop Pas Foto Standar Rirekisho (3:4)</h3>
-            <p className="text-xs text-slate-500">
-              Otomatis dikompresi ke 360×480px agar file PDF &amp; Excel ringan dan tajam.
-            </p>
+            <h3 className="text-base font-bold text-slate-900">{t.title}</h3>
+            <p className="text-xs text-slate-500">{t.subtitle}</p>
           </div>
           <button
             type="button"
@@ -170,10 +171,8 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
               style={{ width: FRAME_W, height: FRAME_H }}
             >
               <Upload className="h-8 w-8 text-emerald-600" />
-              <span className="text-sm font-semibold text-slate-700">Pilih Pas Foto</span>
-              <span className="text-xs text-slate-500 px-4 text-center">
-                JPG / PNG latar polos (merah/biru/putih), pakaian formal
-              </span>
+              <span className="text-sm font-semibold text-slate-700">{t.pickBtn}</span>
+              <span className="text-xs text-slate-500 px-4 text-center">{t.pickHint}</span>
             </button>
           ) : (
             <>
@@ -201,7 +200,6 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
                     transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px))`,
                   }}
                 />
-                {/* Subtle portrait alignment guides */}
                 <div className="pointer-events-none absolute inset-0 border border-white/40">
                   <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/30" />
                   <div className="absolute top-[36%] left-0 right-0 h-px bg-white/30" />
@@ -215,7 +213,6 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
                     type="button"
                     onClick={() => handleZoomChange(zoom - 0.15)}
                     className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
-                    title="Zoom Out"
                   >
                     <ZoomOut className="h-4 w-4" />
                   </button>
@@ -232,7 +229,6 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
                     type="button"
                     onClick={() => handleZoomChange(zoom + 0.15)}
                     className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
-                    title="Zoom In"
                   >
                     <ZoomIn className="h-4 w-4" />
                   </button>
@@ -243,14 +239,11 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
                       setOffset({ x: 0, y: 0 });
                     }}
                     className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
-                    title="Reset"
                   >
                     <RotateCcw className="h-4 w-4" />
                   </button>
                 </div>
-                <p className="text-center text-xs text-slate-500">
-                  Geser foto untuk memposisikan wajah di tengah bingkai, lalu atur zoom.
-                </p>
+                <p className="text-center text-xs text-slate-500">{t.dragHint}</p>
               </div>
             </>
           )}
@@ -262,7 +255,7 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
             onClick={() => fileInputRef.current?.click()}
             className="text-xs font-semibold text-slate-600 hover:text-emerald-700 transition"
           >
-            Ganti Gambar
+            {t.changeImg}
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -270,7 +263,7 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
               onClick={onClose}
               className="rounded-lg px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/70 transition"
             >
-              Batal
+              {t.cancel}
             </button>
             <button
               type="button"
@@ -279,7 +272,7 @@ export const PhotoCropperModal: React.FC<PhotoCropperModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-40 transition"
             >
               <Check className="h-4 w-4" />
-              Terapkan Foto
+              {t.apply}
             </button>
           </div>
         </div>

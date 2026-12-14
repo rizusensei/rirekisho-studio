@@ -28,6 +28,7 @@ import {
   SCHOOL_TYPE_OPTIONS,
   VISION_SCALE_OPTIONS,
 } from '../data/masterData';
+import { fmt, getDict } from '../i18n';
 import type {
   BloodType,
   CertificateEntry,
@@ -35,6 +36,7 @@ import type {
   FamilyMemberEntry,
   RirekishoData,
   SchoolType,
+  UiLang,
   ValidationIssue,
 } from '../types/rirekisho';
 import { calculateAge, formatAdditionalInfo } from '../utils/calculations';
@@ -57,6 +59,7 @@ export type FormTabId =
 interface RirekishoFormProps {
   data: RirekishoData;
   issues: ValidationIssue[];
+  uiLang: UiLang;
   activeTab: FormTabId;
   onTabChange: (tab: FormTabId) => void;
   onChange: (updater: (prev: RirekishoData) => RirekishoData) => void;
@@ -68,16 +71,27 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 export const RirekishoForm: React.FC<RirekishoFormProps> = ({
   data,
   issues,
+  uiLang,
   activeTab,
   onTabChange,
   onChange,
   onAutoFix,
 }) => {
+  const dict = getDict(uiLang);
+  const tTabs = dict.tabs;
+  const p = dict.profile;
+  const ed = dict.education;
+  const ct = dict.certificates;
+  const fm = dict.family;
+  const gl = dict.goal;
+  const ja = uiLang === 'ja';
+
   const [cropperOpen, setCropperOpen] = useState(false);
   const [certCategoryFilter, setCertCategoryFilter] = useState<string>('ALL');
   const [certSearch, setCertSearch] = useState('');
 
   const computedAge = calculateAge(data.birthDate, data.createdDate);
+  const regionLabel = (r: string) => (ja ? r.split(' (')[0] : r);
 
   const countIssuesForTab = (tab: FormTabId) => {
     const map: Record<FormTabId, ValidationIssue['section'][]> = {
@@ -87,7 +101,16 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
       certificates: ['certificates'],
       family: ['family'],
       goal: ['goal', 'additional'],
-      validate: ['profile', 'travel', 'education', 'work', 'certificates', 'family', 'goal', 'additional'],
+      validate: [
+        'profile',
+        'travel',
+        'education',
+        'work',
+        'certificates',
+        'family',
+        'goal',
+        'additional',
+      ],
     };
     const sections = map[tab];
     const matching = issues.filter((i) => sections.includes(i.section));
@@ -98,16 +121,15 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
   };
 
   const tabs: { id: FormTabId; label: string; sub: string; icon: React.ReactNode }[] = [
-    { id: 'profile', label: 'Data Diri', sub: '基本情報', icon: <User className="h-4 w-4" /> },
-    { id: 'work', label: 'Kerja & Visa', sub: '職歴・ビザ', icon: <Briefcase className="h-4 w-4" /> },
-    { id: 'education', label: 'Pendidikan', sub: '最終学歴', icon: <GraduationCap className="h-4 w-4" /> },
-    { id: 'certificates', label: 'Sertifikat', sub: '資格・免許', icon: <Award className="h-4 w-4" /> },
-    { id: 'family', label: 'Keluarga', sub: '家族構成', icon: <Users className="h-4 w-4" /> },
-    { id: 'goal', label: 'Tujuan & Medis', sub: '目標・追加', icon: <HeartHandshake className="h-4 w-4" /> },
-    { id: 'validate', label: 'Cek Validasi', sub: '品質チェック', icon: <ShieldAlert className="h-4 w-4" /> },
+    { id: 'profile', label: tTabs.profile, sub: tTabs.profileSub, icon: <User className="h-4 w-4" /> },
+    { id: 'work', label: tTabs.work, sub: tTabs.workSub, icon: <Briefcase className="h-4 w-4" /> },
+    { id: 'education', label: tTabs.education, sub: tTabs.educationSub, icon: <GraduationCap className="h-4 w-4" /> },
+    { id: 'certificates', label: tTabs.certificates, sub: tTabs.certificatesSub, icon: <Award className="h-4 w-4" /> },
+    { id: 'family', label: tTabs.family, sub: tTabs.familySub, icon: <Users className="h-4 w-4" /> },
+    { id: 'goal', label: tTabs.goal, sub: tTabs.goalSub, icon: <HeartHandshake className="h-4 w-4" /> },
+    { id: 'validate', label: tTabs.validate, sub: tTabs.validateSub, icon: <ShieldAlert className="h-4 w-4" /> },
   ];
 
-  // Helpers for education
   const addEducation = (schoolType: SchoolType = '高校') => {
     const item: EducationEntry = {
       id: `edu_${uid()}`,
@@ -134,7 +156,6 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
     }));
   };
 
-  // Helpers for certificates
   const addCertificateFromPreset = (certNameJp: string, shortCode: string) => {
     const item: CertificateEntry = {
       id: `cert_${uid()}`,
@@ -159,7 +180,6 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
     }));
   };
 
-  // Helpers for family
   const addFamily = () => {
     const item: FamilyMemberEntry = {
       id: `fam_${uid()}`,
@@ -190,14 +210,14 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
     }));
   };
 
-  const filteredCertPresets = CERTIFICATE_PRESETS.filter((p) => {
-    const catMatch = certCategoryFilter === 'ALL' || p.category === certCategoryFilter;
+  const filteredCertPresets = CERTIFICATE_PRESETS.filter((preset) => {
+    const catMatch = certCategoryFilter === 'ALL' || preset.category === certCategoryFilter;
     const q = certSearch.trim().toLowerCase();
     const searchMatch =
       !q ||
-      p.certNameJp.toLowerCase().includes(q) ||
-      p.shortCode.toLowerCase().includes(q) ||
-      p.labelId.toLowerCase().includes(q);
+      preset.certNameJp.toLowerCase().includes(q) ||
+      preset.shortCode.toLowerCase().includes(q) ||
+      preset.labelId.toLowerCase().includes(q);
     return catMatch && searchMatch;
   });
 
@@ -215,9 +235,17 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
     onTabChange(map[section]);
   };
 
+  const eduQuickButtons: { type: SchoolType; label: string }[] = [
+    { type: '小学校', label: ed.btnSD },
+    { type: '中学校', label: ed.btnSMP },
+    { type: '高校', label: ed.btnSMA },
+    { type: '専門高校', label: ed.btnSMK },
+    { type: '大学', label: ed.btnUniv },
+  ];
+
   return (
     <div className="flex h-full flex-col bg-white">
-      {/* Section Tabs (wraps cleanly so all 7 tabs remain visible without hidden overflow) */}
+      {/* Section Tabs */}
       <div className="border-b border-slate-200 bg-slate-50/80 px-3 py-2">
         <div className="flex flex-wrap gap-1.5">
           {tabs.map((tab) => {
@@ -234,7 +262,11 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     : 'text-slate-600 hover:bg-white/80 hover:text-slate-900'
                 }`}
               >
-                <span className={active ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-600'}>
+                <span
+                  className={
+                    active ? 'text-emerald-600' : 'text-slate-400 group-hover:text-slate-600'
+                  }
+                >
                   {tab.icon}
                 </span>
                 <div>
@@ -274,7 +306,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                 <div className="sm:col-span-5">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Bidang Target (16 SSW 特定技能 / 技能実習)
+                    {p.targetField}
                   </label>
                   <select
                     value={data.targetFieldId}
@@ -283,17 +315,17 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     }
                     className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-emerald-500 focus:outline-none"
                   >
-                    <optgroup label="── 16 Bidang Tokutei Ginou (特定技能) ──">
+                    <optgroup label={p.optgroupSsw}>
                       {INDUSTRY_FIELDS.filter((f) => f.program === 'ssw').map((f) => (
                         <option key={f.id} value={f.id}>
-                          {f.nameJp} — {f.nameId}
+                          {ja ? f.nameJp : `${f.nameJp} — ${f.nameId}`}
                         </option>
                       ))}
                     </optgroup>
-                    <optgroup label="── Bidang 技能実習 (Ginou Jisshuu) ──">
+                    <optgroup label={p.optgroupGj}>
                       {INDUSTRY_FIELDS.filter((f) => f.program === 'ginou_jisshuu').map((f) => (
                         <option key={f.id} value={f.id}>
-                          {f.nameJp} — {f.nameId}
+                          {ja ? f.nameJp : `${f.nameJp} — ${f.nameId}`}
                         </option>
                       ))}
                     </optgroup>
@@ -301,7 +333,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    NO Urut
+                    {p.candidateNo}
                   </label>
                   <input
                     type="text"
@@ -309,13 +341,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     onChange={(e) =>
                       onChange((prev) => ({ ...prev, candidateNo: e.target.value }))
                     }
-                    placeholder="contoh : 24"
+                    placeholder={p.candidateNoPh}
                     className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    LPK / Sumber
+                    {p.lpkSource}
                   </label>
                   <input
                     type="text"
@@ -323,18 +355,19 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     onChange={(e) =>
                       onChange((prev) => ({ ...prev, lpkSource: e.target.value.toUpperCase() }))
                     }
-                    placeholder="contoh : AMANAH"
+                    placeholder={p.lpkSourcePh}
                     className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-3">
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    作成日 (dd/mm/yyyy)
+                    {p.createdDate}
                   </label>
                   <DateInputDMY
+                    uiLang={uiLang}
                     value={data.createdDate}
                     onChange={(iso) => onChange((prev) => ({ ...prev, createdDate: iso }))}
-                    placeholder="dd/mm/yyyy"
+                    placeholder={p.createdDatePh}
                   />
                 </div>
               </div>
@@ -345,7 +378,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
               <div className="sm:col-span-8 space-y-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    氏名 (Nama Lengkap Sesuai Paspor — Kapital) <span className="text-rose-500">*</span>
+                    {p.fullName} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -353,7 +386,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     onChange={(e) =>
                       onChange((prev) => ({ ...prev, fullName: e.target.value.toUpperCase() }))
                     }
-                    placeholder="contoh : YAMADA TARO"
+                    placeholder={p.fullNamePh}
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold tracking-wide text-slate-900 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
@@ -361,7 +394,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-[11px] font-bold text-slate-700">
-                      ふりがな (Katakana + 「・」) <span className="text-rose-500">*</span>
+                      {p.furigana} <span className="text-rose-500">*</span>
                     </label>
                     <button
                       type="button"
@@ -375,7 +408,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 transition"
                     >
                       <Wand2 className="h-3 w-3" />
-                      Auto Katakana
+                      {p.autoKatakana}
                     </button>
                   </div>
                   <input
@@ -384,32 +417,33 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     onChange={(e) =>
                       onChange((prev) => ({ ...prev, furigana: e.target.value }))
                     }
-                    placeholder="contoh : ヤマダ・タロウ"
+                    placeholder={p.furiganaPh}
                     className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-900 focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <div className="flex items-center justify-between mb-1">
+                    <div className="flex items-center justify-between gap-1 mb-1">
                       <label className="text-[11px] font-bold text-slate-700">
-                        生年月日 (dd/mm/yyyy) <span className="text-rose-500">*</span>
+                        {p.birthDate} <span className="text-rose-500">*</span>
                       </label>
                       {computedAge !== null && (
-                        <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
-                          Auto: {computedAge}歳
+                        <span className="shrink-0 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                          {fmt(p.autoAge, { age: computedAge })}
                         </span>
                       )}
                     </div>
                     <DateInputDMY
+                      uiLang={uiLang}
                       value={data.birthDate}
                       onChange={(iso) => onChange((prev) => ({ ...prev, birthDate: iso }))}
-                      placeholder="contoh : 20/09/2006"
+                      placeholder={p.birthDatePh}
                     />
                   </div>
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      出身地 (Kota Lahir)
+                      {p.birthPlace}
                     </label>
                     <input
                       type="text"
@@ -417,7 +451,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       onChange={(e) =>
                         onChange((prev) => ({ ...prev, birthPlace: e.target.value.toUpperCase() }))
                       }
-                      placeholder="contoh : PONOROGO"
+                      placeholder={p.birthPlacePh}
                       className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
@@ -439,14 +473,14 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                         onClick={() => setCropperOpen(true)}
                         className="rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
                       >
-                        Ganti
+                        {p.photoChange}
                       </button>
                       <button
                         type="button"
                         onClick={() => onChange((prev) => ({ ...prev, photoDataUrl: '' }))}
                         className="rounded-md bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-100"
                       >
-                        Hapus
+                        {p.photoRemove}
                       </button>
                     </div>
                   </div>
@@ -457,8 +491,8 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     className="flex h-40 w-30 flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-slate-300 bg-white text-slate-500 hover:border-emerald-500 hover:text-emerald-700 transition cursor-pointer"
                   >
                     <Camera className="h-6 w-6" />
-                    <span className="text-xs font-bold">Pas Foto 3:4</span>
-                    <span className="text-[10px] text-slate-400">Crop &amp; Kompres</span>
+                    <span className="text-xs font-bold">{p.photoBtn}</span>
+                    <span className="text-[10px] text-slate-400">{p.photoSub}</span>
                   </button>
                 )}
               </div>
@@ -468,7 +502,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  性別 (Kelamin)
+                  {p.gender}
                 </label>
                 <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                   {(['男性', '女性'] as const).map((g) => (
@@ -476,13 +510,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       key={g}
                       type="button"
                       onClick={() => onChange((prev) => ({ ...prev, gender: g }))}
-                      className={`rounded-md py-1.5 text-xs font-bold transition ${
+                      className={`rounded-md py-1.5 text-[11px] font-bold transition ${
                         data.gender === g
                           ? 'bg-white text-emerald-700 shadow-xs'
                           : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {g === '男性' ? '男性 (L)' : '女性 (P)'}
+                      {g === '男性' ? p.genderMale : p.genderFemale}
                     </button>
                   ))}
                 </div>
@@ -490,7 +524,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  利き手 (Tangan)
+                  {p.dominantHand}
                 </label>
                 <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                   {(['右', '左'] as const).map((h) => (
@@ -498,13 +532,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       key={h}
                       type="button"
                       onClick={() => onChange((prev) => ({ ...prev, dominantHand: h }))}
-                      className={`rounded-md py-1.5 text-xs font-bold transition ${
+                      className={`rounded-md py-1.5 text-[11px] font-bold transition ${
                         data.dominantHand === h
                           ? 'bg-white text-emerald-700 shadow-xs'
                           : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      {h === '右' ? '右 (Kanan)' : '左 (Kiri)'}
+                      {h === '右' ? p.handRight : p.handLeft}
                     </button>
                   ))}
                 </div>
@@ -512,7 +546,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  身長 (Tinggi cm)
+                  {p.height}
                 </label>
                 <div className="relative">
                   <input
@@ -525,7 +559,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                         heightCm: e.target.value.replace(/[^\d.]/g, ''),
                       }))
                     }
-                    placeholder="contoh : 165"
+                    placeholder={p.heightPh}
                     className="w-full rounded-lg border border-slate-200 px-3 py-1.5 pr-9 text-xs font-bold focus:border-emerald-500 focus:outline-none"
                   />
                   <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">
@@ -536,7 +570,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  体重 (Berat kg)
+                  {p.weight}
                 </label>
                 <div className="relative">
                   <input
@@ -549,7 +583,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                         weightKg: e.target.value.replace(/[^\d.]/g, ''),
                       }))
                     }
-                    placeholder="contoh : 58"
+                    placeholder={p.weightPh}
                     className="w-full rounded-lg border border-slate-200 px-3 py-1.5 pr-9 text-xs font-bold focus:border-emerald-500 focus:outline-none"
                   />
                   <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">
@@ -559,12 +593,10 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
               </div>
             </div>
 
-            {/* Vision (Japanese Scale) */}
+            {/* Vision */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-bold text-slate-800">
-                  視力 (Penglihatan — Skala Visus Jepang 0.1–2.0, BUKAN minus)
-                </span>
+                <span className="text-xs font-bold text-slate-800">{p.visionHeader}</span>
                 <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
@@ -574,13 +606,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     }
                     className="h-3.5 w-3.5 accent-emerald-600"
                   />
-                  Memakai Kacamata / Lensa Kontak (矯正)
+                  {p.visionCorrected}
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    右 (Mata Kanan)
+                    {p.visionRight}
                   </label>
                   <select
                     value={data.visionRight}
@@ -591,14 +623,14 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   >
                     {VISION_SCALE_OPTIONS.map((v) => (
                       <option key={v.value} value={v.value}>
-                        {v.label}
+                        {ja ? v.labelJa : v.label}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    左 (Mata Kiri)
+                    {p.visionLeft}
                   </label>
                   <select
                     value={data.visionLeft}
@@ -609,7 +641,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   >
                     {VISION_SCALE_OPTIONS.map((v) => (
                       <option key={v.value} value={v.value}>
-                        {v.label}
+                        {ja ? v.labelJa : v.label}
                       </option>
                     ))}
                   </select>
@@ -621,7 +653,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  既婚・未婚 (Status)
+                  {p.marital}
                 </label>
                 <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                   {(['未婚', '既婚'] as const).map((m) => (
@@ -629,13 +661,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       key={m}
                       type="button"
                       onClick={() => onChange((prev) => ({ ...prev, maritalStatus: m }))}
-                      className={`rounded-md py-1.5 text-xs font-bold transition ${
+                      className={`rounded-md py-1.5 text-[11px] font-bold transition ${
                         data.maritalStatus === m
                           ? 'bg-white text-emerald-700 shadow-xs'
                           : 'text-slate-500'
                       }`}
                     >
-                      {m === '未婚' ? '未婚' : '既婚'}
+                      {m === '未婚' ? p.maritalSingle : p.maritalMarried}
                     </button>
                   ))}
                 </div>
@@ -643,7 +675,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  喫煙 (Merokok)
+                  {p.smoking}
                 </label>
                 <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                   {(['無', '有'] as const).map((v) => (
@@ -651,13 +683,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       key={v}
                       type="button"
                       onClick={() => onChange((prev) => ({ ...prev, smoking: v }))}
-                      className={`rounded-md py-1.5 text-xs font-bold transition ${
+                      className={`rounded-md py-1.5 text-[11px] font-bold transition ${
                         data.smoking === v
                           ? 'bg-white text-emerald-700 shadow-xs'
                           : 'text-slate-500'
                       }`}
                     >
-                      {v === '無' ? '無 (Tdk)' : '有 (Ya)'}
+                      {v === '無' ? p.noLabel : p.yesLabel}
                     </button>
                   ))}
                 </div>
@@ -665,7 +697,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  飲酒 (Alkohol)
+                  {p.drinking}
                 </label>
                 <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
                   {(['無', '有'] as const).map((v) => (
@@ -673,13 +705,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       key={v}
                       type="button"
                       onClick={() => onChange((prev) => ({ ...prev, drinking: v }))}
-                      className={`rounded-md py-1.5 text-xs font-bold transition ${
+                      className={`rounded-md py-1.5 text-[11px] font-bold transition ${
                         data.drinking === v
                           ? 'bg-white text-emerald-700 shadow-xs'
                           : 'text-slate-500'
                       }`}
                     >
-                      {v === '無' ? '無 (Tdk)' : '有 (Ya)'}
+                      {v === '無' ? p.noLabel : p.yesLabel}
                     </button>
                   ))}
                 </div>
@@ -687,7 +719,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  血液型 (Gol Darah)
+                  {p.bloodType}
                 </label>
                 <select
                   value={data.bloodType}
@@ -700,7 +732,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   <option value="B">B型</option>
                   <option value="O">O型</option>
                   <option value="AB">AB型</option>
-                  <option value="不明">不明 (Tidak Tahu)</option>
+                  <option value="不明">{p.bloodUnknown}</option>
                 </select>
               </div>
             </div>
@@ -709,7 +741,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  現住所 (Alamat Lengkap Saat Ini) <span className="text-rose-500">*</span>
+                  {p.address} <span className="text-rose-500">*</span>
                 </label>
                 <textarea
                   rows={2}
@@ -717,20 +749,20 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   onChange={(e) =>
                     onChange((prev) => ({ ...prev, address: e.target.value.toUpperCase() }))
                   }
-                  placeholder="contoh : DESA NAMBANGREJO RT 03/RW 01, KEC. SUKOREJO, KAB. PONOROGO, JAWA TIMUR"
+                  placeholder={p.addressPh}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  趣味・特技 (Hobi &amp; Keahlian dalam Bahasa Jepang)
+                  {p.hobby}
                 </label>
                 <input
                   type="text"
                   value={data.hobby}
                   onChange={(e) => onChange((prev) => ({ ...prev, hobby: e.target.value }))}
-                  placeholder="contoh : 料理すること、バドミントン"
+                  placeholder={p.hobbyPh}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
                 />
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -750,7 +782,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       }
                       className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 transition"
                     >
-                      + {h.jp} ({h.id})
+                      + {ja ? h.jp : `${h.jp} (${h.id})`}
                     </button>
                   ))}
                 </div>
@@ -760,28 +792,28 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
         )}
 
         {/* TAB 2: WORK HISTORY & VISA */}
-        {activeTab === 'work' && <WorkHistorySection data={data} onChange={onChange} />}
+        {activeTab === 'work' && (
+          <WorkHistorySection data={data} uiLang={uiLang} onChange={onChange} />
+        )}
 
         {/* TAB 3: EDUCATION */}
         {activeTab === 'education' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-2.5">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">最終学歴 (Riwayat Pendidikan)</h3>
-                <p className="text-xs text-slate-500">
-                  Jika SMK (専門高校) atau Universitas (大学), jurusan otomatis dibungkus 「〇〇」 sesuai format sheet.
-                </p>
+                <h3 className="text-sm font-bold text-slate-900">{ed.title}</h3>
+                <p className="text-xs text-slate-500">{ed.desc}</p>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {(['小学校', '中学校', '高校', '専門高校', '大学'] as SchoolType[]).map((st) => (
+                {eduQuickButtons.map((btn) => (
                   <button
-                    key={st}
+                    key={btn.type}
                     type="button"
-                    onClick={() => addEducation(st)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 transition"
+                    onClick={() => addEducation(btn.type)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-800 transition"
                   >
                     <Plus className="h-3 w-3" />
-                    {st}
+                    {btn.label}
                   </button>
                 ))}
               </div>
@@ -789,7 +821,12 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
             <div className="space-y-3">
               {data.education.map((edu, idx) => {
-                const needsMajor = ['専門高校', '短期大学', '大学', '大学院'].includes(edu.schoolType);
+                const needsMajor = ['専門高校', '短期大学', '大学', '大学院'].includes(
+                  edu.schoolType
+                );
+                const typeOpt = SCHOOL_TYPE_OPTIONS.find((o) => o.value === edu.schoolType);
+                const typeDisplay = typeOpt ? (ja ? typeOpt.value : typeOpt.label.split(' —')[0]) : edu.schoolType;
+
                 return (
                   <div
                     key={edu.id}
@@ -797,7 +834,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-700">
-                        Pendidikan #{idx + 1} — {edu.schoolType}
+                        {fmt(ed.itemTitle, { idx: idx + 1, type: typeDisplay })}
                       </span>
                       <button
                         type="button"
@@ -811,27 +848,29 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                       <div className="sm:col-span-3">
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          入学年月 (mm/yyyy)
+                          {ed.startDate}
                         </label>
                         <MonthYearInput
+                          uiLang={uiLang}
                           value={edu.startDate}
                           onChange={(val) => updateEducation(edu.id, { startDate: val })}
-                          placeholder="contoh : 07/2013"
+                          placeholder={ed.startDatePh}
                         />
                       </div>
                       <div className="sm:col-span-3">
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          卒業年月 (mm/yyyy)
+                          {ed.endDate}
                         </label>
                         <MonthYearInput
+                          uiLang={uiLang}
                           value={edu.endDate}
                           onChange={(val) => updateEducation(edu.id, { endDate: val })}
-                          placeholder="contoh : 06/2019"
+                          placeholder={ed.endDatePh}
                         />
                       </div>
                       <div className="sm:col-span-3">
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          学歴 (Jenjang)
+                          {ed.schoolType}
                         </label>
                         <select
                           value={edu.schoolType}
@@ -842,14 +881,14 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                         >
                           {SCHOOL_TYPE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
-                              {opt.label}
+                              {ja ? opt.labelJa : opt.label}
                             </option>
                           ))}
                         </select>
                       </div>
                       <div className="sm:col-span-3">
                         <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          学校名 (Nama Sekolah)
+                          {ed.schoolName}
                         </label>
                         <input
                           type="text"
@@ -857,7 +896,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                           onChange={(e) =>
                             updateEducation(edu.id, { schoolName: e.target.value.toUpperCase() })
                           }
-                          placeholder="contoh : SMKN 1 PONOROGO"
+                          placeholder={ed.schoolNamePh}
                           className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium"
                         />
                       </div>
@@ -868,19 +907,19 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           <div>
                             <label className="block text-[11px] font-bold text-emerald-900 mb-1">
-                              学科 (Jurusan Bahasa Jepang) <span className="text-rose-500">*</span>
+                              {ed.major} <span className="text-rose-500">*</span>
                             </label>
                             <input
                               type="text"
                               value={edu.majorJp}
                               onChange={(e) => updateEducation(edu.id, { majorJp: e.target.value })}
-                              placeholder="Contoh: 自動車整備科 / オフィス管理"
+                              placeholder={ed.majorPh}
                               className="w-full rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs"
                             />
                           </div>
                           <div>
                             <label className="block text-[11px] font-semibold text-emerald-800 mb-1">
-                              Preset Jurusan SMK/Universitas
+                              {ed.majorPresetLabel}
                             </label>
                             <select
                               value=""
@@ -891,10 +930,10 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                               }}
                               className="w-full rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs"
                             >
-                              <option value="">-- Pilih dari Kamus Jurusan --</option>
+                              <option value="">{ed.majorPresetPh}</option>
                               {SCHOOL_MAJOR_PRESETS.map((m) => (
                                 <option key={m.jp} value={m.jp}>
-                                  {m.jp} — {m.id}
+                                  {ja ? m.jp : `${m.jp} — ${m.id}`}
                                 </option>
                               ))}
                             </select>
@@ -915,12 +954,8 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-bold text-emerald-950">
-                    Kamus Sertifikat Resmi (100% Penulisan Seragam — Bahasa, 16 SSW, 技能実習, SIM)
-                  </h3>
-                  <p className="text-[11px] text-emerald-800">
-                    Klik sertifikat di bawah untuk langsung menambahkan dengan nama resmi Jepang &amp; kode standar.
-                  </p>
+                  <h3 className="text-xs font-bold text-emerald-950">{ct.dictTitle}</h3>
+                  <p className="text-[11px] text-emerald-800">{ct.dictDesc}</p>
                 </div>
                 <button
                   type="button"
@@ -928,7 +963,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   className="inline-flex items-center gap-1 rounded-lg bg-white border border-emerald-300 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100/60"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Tambah Manual
+                  {ct.addManual}
                 </button>
               </div>
 
@@ -937,7 +972,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   type="text"
                   value={certSearch}
                   onChange={(e) => setCertSearch(e.target.value)}
-                  placeholder="Cari: JFT, JLPT, Kaigo, Pengolahan Makanan, Forklift..."
+                  placeholder={ct.searchPh}
                   className="flex-1 min-w-[180px] rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
                 />
                 <select
@@ -945,11 +980,11 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   onChange={(e) => setCertCategoryFilter(e.target.value)}
                   className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-medium"
                 >
-                  <option value="ALL">Semua Kategori</option>
-                  <option value="Bahasa Jepang">Bahasa Jepang (JFT / JLPT / J.TEST)</option>
-                  <option value="SSW (16 Bidang 特定技能)">16 Bidang SSW (特定技能)</option>
-                  <option value="技能実習 (Evaluasi / Sertifikat Magang)">技能実習 (Evaluasi / 専門級)</option>
-                  <option value="Lisensi & Lainnya">Lisensi / SIM / Forklift</option>
+                  <option value="ALL">{ct.catAll}</option>
+                  <option value="Bahasa Jepang">{ct.catJapanese}</option>
+                  <option value="SSW (16 Bidang 特定技能)">{ct.catSsw}</option>
+                  <option value="技能実習 (Evaluasi / Sertifikat Magang)">{ct.catGj}</option>
+                  <option value="Lisensi & Lainnya">{ct.catLicense}</option>
                 </select>
               </div>
 
@@ -958,9 +993,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   <button
                     key={`${preset.certNameJp}-${preset.shortCode}`}
                     type="button"
-                    onClick={() =>
-                      addCertificateFromPreset(preset.certNameJp, preset.shortCode)
-                    }
+                    onClick={() => addCertificateFromPreset(preset.certNameJp, preset.shortCode)}
                     className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200/80 bg-white px-2.5 py-2 text-left hover:border-emerald-500 hover:bg-emerald-50 transition"
                   >
                     <div className="min-w-0">
@@ -975,14 +1008,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
               </div>
             </div>
 
-            {/* Active Certificates */}
             <div className="space-y-2.5">
               <h4 className="text-xs font-bold text-slate-700">
-                Daftar Sertifikat Kandidat ({data.certificates.length})
+                {fmt(ct.listTitle, { count: data.certificates.length })}
               </h4>
               {data.certificates.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500">
-                  Belum ada sertifikat. Pilih dari kamus di atas untuk menambahkan.
+                  {ct.empty}
                 </div>
               ) : (
                 data.certificates.map((cert, idx) => (
@@ -992,7 +1024,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-slate-700">
-                        Sertifikat #{idx + 1}
+                        {fmt(ct.itemTitle, { idx: idx + 1 })}
                       </span>
                       <button
                         type="button"
@@ -1000,25 +1032,26 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                         className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-rose-500 hover:bg-rose-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        Hapus
+                        {ct.delete}
                       </button>
                     </div>
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
                       <div className="sm:col-span-3">
                         <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                          取得年月 (dd/mm/yyyy)
+                          {ct.acquiredDate}
                         </label>
                         <DateInputDMY
+                          uiLang={uiLang}
                           value={cert.acquiredDate}
                           onChange={(iso) =>
                             updateCertificate(cert.id, { acquiredDate: iso })
                           }
-                          placeholder="dd/mm/yyyy"
+                          placeholder={ct.acquiredDatePh}
                         />
                       </div>
                       <div className="sm:col-span-5">
                         <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                          資格 (Nama Resmi Jepang)
+                          {ct.certName}
                         </label>
                         <input
                           type="text"
@@ -1031,7 +1064,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       </div>
                       <div className="sm:col-span-4">
                         <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                          Kode Standar (Kolom Kanan)
+                          {ct.shortCode}
                         </label>
                         <input
                           type="text"
@@ -1055,10 +1088,8 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">家族構成 (Susunan Keluarga)</h3>
-                <p className="text-xs text-slate-500">
-                  Jika suami/istri/saudara bekerja di Jepang atau luar negeri, pilih mode &ldquo;Kerja di Jepang&rdquo; agar format visa &amp; prefektur seragam.
-                </p>
+                <h3 className="text-sm font-bold text-slate-900">{fm.title}</h3>
+                <p className="text-xs text-slate-500">{fm.desc}</p>
               </div>
               <button
                 type="button"
@@ -1066,7 +1097,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Tambah Anggota Keluarga
+                {fm.addMember}
               </button>
             </div>
 
@@ -1090,7 +1121,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                           }
                           className="h-3.5 w-3.5 accent-slate-700"
                         />
-                        Almarhum / Almarhumah (他界)
+                        {fm.deceased}
                       </label>
                     </div>
                     <button
@@ -1105,7 +1136,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                     <div className="sm:col-span-3">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        続柄 (Hubungan)
+                        {fm.relation}
                       </label>
                       <select
                         value={fam.relation}
@@ -1114,14 +1145,14 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       >
                         {FAMILY_RELATIONS.map((r) => (
                           <option key={r.jp} value={r.jp}>
-                            {r.jp} ({r.id})
+                            {ja ? r.jp : `${r.jp} (${r.id})`}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div className="sm:col-span-6">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        氏名 (Nama)
+                        {fm.name}
                       </label>
                       <input
                         type="text"
@@ -1129,13 +1160,13 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                         onChange={(e) =>
                           updateFamily(fam.id, { name: e.target.value.toUpperCase() })
                         }
-                        placeholder="contoh : YAMADA ICHIRO"
+                        placeholder={fm.namePh}
                         className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium"
                       />
                     </div>
                     <div className="sm:col-span-3">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        年齢 (Usia)
+                        {fm.age}
                       </label>
                       <div className="relative">
                         <input
@@ -1147,7 +1178,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                               age: e.target.value.replace(/[^\d]/g, ''),
                             })
                           }
-                          placeholder="contoh : 55"
+                          placeholder={fm.agePh}
                           className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 pr-8 text-xs font-bold"
                         />
                         <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">
@@ -1161,21 +1192,19 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                     <div className="rounded-lg bg-slate-50 p-2.5 border border-slate-200/70 space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-[11px] font-bold text-slate-600">
-                          Tipe Pekerjaan:
+                          {fm.occTypeLabel}
                         </span>
                         {(
                           [
-                            { id: 'standard', label: 'Umum / Indonesia' },
-                            { id: 'overseas_jp', label: 'Bekerja di Jepang (Visa + Prefektur)' },
-                            { id: 'overseas_other', label: 'Luar Negeri Lain (Taiwan/dll.)' },
+                            { id: 'standard', label: fm.modeStandard },
+                            { id: 'overseas_jp', label: fm.modeJp },
+                            { id: 'overseas_other', label: fm.modeOther },
                           ] as const
                         ).map((mode) => (
                           <button
                             key={mode.id}
                             type="button"
-                            onClick={() =>
-                              updateFamily(fam.id, { occupationMode: mode.id })
-                            }
+                            onClick={() => updateFamily(fam.id, { occupationMode: mode.id })}
                             className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                               fam.occupationMode === mode.id
                                 ? 'bg-emerald-600 text-white'
@@ -1195,7 +1224,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                             onChange={(e) =>
                               updateFamily(fam.id, { occupationJp: e.target.value })
                             }
-                            placeholder="例: 農家 / 主婦 / 会社員"
+                            placeholder={fm.occPh}
                             className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                           <select
@@ -1207,10 +1236,10 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                             }}
                             className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           >
-                            <option value="">-- Pilih Preset Pekerjaan --</option>
+                            <option value="">{fm.occPresetPh}</option>
                             {FAMILY_OCCUPATION_PRESETS.map((o) => (
                               <option key={o.jp} value={o.jp}>
-                                {o.jp} ({o.id})
+                                {ja ? o.jp : `${o.jp} (${o.id})`}
                               </option>
                             ))}
                           </select>
@@ -1226,7 +1255,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                             }
                             className="rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-xs"
                           >
-                            <option value="">-- Jenis Visa --</option>
+                            <option value="">{fm.visaPh}</option>
                             {JP_VISA_OPTIONS.map((v) => (
                               <option key={v.value} value={v.value}>
                                 {v.value}
@@ -1239,7 +1268,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                             onChange={(e) =>
                               updateFamily(fam.id, { overseasField: e.target.value })
                             }
-                            placeholder="Bidang (mis. 機械加工 / 食品加工)"
+                            placeholder={fm.fieldPh}
                             className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                           <select
@@ -1249,12 +1278,12 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                             }
                             className="rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-xs"
                           >
-                            <option value="">-- Prefektur --</option>
+                            <option value="">{fm.prefPh}</option>
                             {PREFECTURE_GROUPS.map((g) => (
-                              <optgroup key={g.region} label={g.region}>
-                                {g.items.map((p) => (
-                                  <option key={p.jp} value={p.jp}>
-                                    {p.jp}
+                              <optgroup key={g.region} label={regionLabel(g.region)}>
+                                {g.items.map((pref) => (
+                                  <option key={pref.jp} value={pref.jp}>
+                                    {pref.jp}
                                   </option>
                                 ))}
                               </optgroup>
@@ -1272,10 +1301,10 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                             }
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           >
-                            <option value="">-- Negara --</option>
+                            <option value="">{fm.countryPh}</option>
                             {OTHER_COUNTRY_OPTIONS.map((c) => (
                               <option key={c.jp} value={c.jp}>
-                                {c.jp} ({c.id})
+                                {ja ? c.jp : `${c.jp} (${c.id})`}
                               </option>
                             ))}
                           </select>
@@ -1285,7 +1314,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                             onChange={(e) =>
                               updateFamily(fam.id, { overseasField: e.target.value })
                             }
-                            placeholder="Bidang (mis. 介護 / 工場)"
+                            placeholder={fm.otherFieldPh}
                             className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                           />
                         </div>
@@ -1301,16 +1330,11 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
         {/* TAB 6: GOAL, MEDICAL, COMMENT */}
         {activeTab === 'goal' && (
           <div className="space-y-5">
-            {/* Goal in Japan */}
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    日本での目標 (Tujuan &amp; Motivasi Kerja di Jepang)
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Gunakan Bahasa Jepang formal (です・ます調). Tersedia template siap pakai sesuai bidang.
-                  </p>
+                  <h3 className="text-sm font-bold text-slate-900">{gl.title}</h3>
+                  <p className="text-xs text-slate-500">{gl.desc}</p>
                 </div>
                 <button
                   type="button"
@@ -1323,7 +1347,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   <Sparkles className="h-3 w-3 text-emerald-600" />
-                  Rapikan Tanda Baca ( . → 。)
+                  {gl.fixPunctBtn}
                 </button>
               </div>
 
@@ -1332,12 +1356,10 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                   <button
                     key={tpl.id}
                     type="button"
-                    onClick={() =>
-                      onChange((prev) => ({ ...prev, goalInJapanJp: tpl.jp }))
-                    }
+                    onClick={() => onChange((prev) => ({ ...prev, goalInJapanJp: tpl.jp }))}
                     className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100 transition"
                   >
-                    Template: {tpl.labelId}
+                    {fmt(gl.templatePrefix, { label: ja ? tpl.labelJa : tpl.labelId })}
                   </button>
                 ))}
               </div>
@@ -1348,31 +1370,25 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                 onChange={(e) =>
                   onChange((prev) => ({ ...prev, goalInJapanJp: e.target.value }))
                 }
-                placeholder="日本へ行く目的は..."
+                placeholder={gl.goalPh}
                 className="w-full rounded-xl border border-slate-200 p-3 text-xs leading-relaxed text-slate-900 focus:border-emerald-500 focus:outline-none"
               />
             </div>
 
-            {/* Additional Info / Medical Checklist */}
             <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  追加情報 (Keterangan Tambahan &amp; Riwayat Medis)
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Jika semua kotak tidak dicentang dan catatan kosong, sistem otomatis mengisi{' '}
-                  <strong className="text-slate-800">「特になし」</strong> (tanpa teks panduan Indonesia).
-                </p>
+                <h3 className="text-sm font-bold text-slate-900">{gl.medicalTitle}</h3>
+                <p className="text-xs text-slate-500">{gl.medicalDesc}</p>
               </div>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {(
                   [
-                    ['hasChronicCondition', 'Memiliki penyakit bawaan / kronis (持病・既往症)'],
-                    ['hasSurgeryHistory', 'Pernah menjalani operasi (手術歴)'],
-                    ['takesRegularMedication', 'Sedang dalam pengobatan / minum obat rutin (定期通院・服薬)'],
-                    ['hasAllergy', 'Memiliki alergi makanan / obat (アレルギー)'],
-                    ['hasTattoo', 'Memiliki tato (タトゥー)'],
+                    ['hasChronicCondition', gl.medChronic],
+                    ['hasSurgeryHistory', gl.medSurgery],
+                    ['takesRegularMedication', gl.medMeds],
+                    ['hasAllergy', gl.medAllergy],
+                    ['hasTattoo', gl.medTattoo],
                   ] as const
                 ).map(([key, label]) => (
                   <label
@@ -1397,7 +1413,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Detail Medis / Keterangan Lain dalam Bahasa Jepang (Opsional)
+                  {gl.medDetailLabel}
                 </label>
                 <textarea
                   rows={2}
@@ -1408,31 +1424,28 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
                       medical: { ...prev.medical, detailJp: e.target.value },
                     }))
                   }
-                  placeholder="Contoh: 白内障の手術を受けたことがあります（現在は完治しており業務に支障はありません）。"
+                  placeholder={gl.medDetailPh}
                   className="w-full rounded-lg border border-blue-200 bg-white p-2.5 text-xs focus:border-blue-500 focus:outline-none"
                 />
               </div>
 
               <div className="rounded-lg bg-white/90 px-3 py-2 border border-blue-100 text-xs">
-                <span className="font-semibold text-slate-500">Output di CV: </span>
+                <span className="font-semibold text-slate-500">{gl.outputPreviewLabel}</span>
                 <span className="font-bold text-slate-900">
                   {formatAdditionalInfo(data.medical)}
                 </span>
               </div>
             </div>
 
-            {/* Staff Comment */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
-              <label className="block text-xs font-bold text-slate-800">
-                コメント（候補者は書かない — Catatan Evaluator / Staff LPK, Opsional）
-              </label>
+              <label className="block text-xs font-bold text-slate-800">{gl.commentLabel}</label>
               <textarea
                 rows={2}
                 value={data.staffComment}
                 onChange={(e) =>
                   onChange((prev) => ({ ...prev, staffComment: e.target.value }))
                 }
-                placeholder="Kosongkan jika diisi oleh perusahaan Jepang saat mensetsu..."
+                placeholder={gl.commentPh}
                 className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-xs focus:border-emerald-500 focus:outline-none"
               />
             </div>
@@ -1443,6 +1456,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
         {activeTab === 'validate' && (
           <ValidationPanel
             issues={issues}
+            uiLang={uiLang}
             onAutoFix={onAutoFix}
             onJumpToSection={handleJumpSection}
           />
@@ -1451,6 +1465,7 @@ export const RirekishoForm: React.FC<RirekishoFormProps> = ({
 
       <PhotoCropperModal
         isOpen={cropperOpen}
+        uiLang={uiLang}
         onClose={() => setCropperOpen(false)}
         onSave={(dataUrl) => onChange((prev) => ({ ...prev, photoDataUrl: dataUrl }))}
       />

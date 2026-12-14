@@ -1,4 +1,5 @@
 export type OutputMode = 'bilingual' | 'japanese';
+export type UiLang = 'id' | 'ja';
 
 export type Gender = '男性' | '女性';
 export type DominantHand = '右' | '左';

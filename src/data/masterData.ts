@@ -88,27 +88,27 @@ export const ALL_PREFECTURES: string[] = PREFECTURE_GROUPS.flatMap((g) =>
 );
 
 export const JP_VISA_OPTIONS = [
-  { value: '技能実習1号', label: '技能実習1号 (Magang Tahun ke-1)', isSsw1: false },
-  { value: '技能実習2号', label: '技能実習2号 (Magang Tahun ke-2~3)', isSsw1: false },
-  { value: '技能実習3号', label: '技能実習3号 (Magang Tahun ke-4~5)', isSsw1: false },
-  { value: '技能実習', label: '技能実習 (Magang Umum / 1~3号)', isSsw1: false },
-  { value: '特定技能1号', label: '特定技能1号 (Tokutei Ginou 1 / SSW 1)', isSsw1: true },
-  { value: '特定技能2号', label: '特定技能2号 (Tokutei Ginou 2 / SSW 2)', isSsw1: false },
-  { value: '留学（アルバイト）', label: '留学（アルバイト）(Pelajar / Part-time)', isSsw1: false },
-  { value: '技術・人文知識・国際業務', label: '技術・人文知識・国際業務 (Visa Engineer / Gijinkoku)', isSsw1: false },
-  { value: '特定活動', label: '特定活動 (Tokutei Katsudou)', isSsw1: false },
-  { value: '家族滞在（アルバイト）', label: '家族滞在（アルバイト）(Visa Keluarga / Part-time)', isSsw1: false },
-  { value: '永住者・定住者', label: '永住者・定住者 (Permanent / Long-term Resident)', isSsw1: false },
+  { value: '技能実習1号', label: '技能実習1号 (Magang Tahun ke-1)', labelJa: '技能実習1号（1年目）', isSsw1: false },
+  { value: '技能実習2号', label: '技能実習2号 (Magang Tahun ke-2~3)', labelJa: '技能実習2号（2〜3年目）', isSsw1: false },
+  { value: '技能実習3号', label: '技能実習3号 (Magang Tahun ke-4~5)', labelJa: '技能実習3号（4〜5年目）', isSsw1: false },
+  { value: '技能実習', label: '技能実習 (Magang Umum / 1~3号)', labelJa: '技能実習（1〜3号）', isSsw1: false },
+  { value: '特定技能1号', label: '特定技能1号 (Tokutei Ginou 1 / SSW 1)', labelJa: '特定技能1号（通算上限5年）', isSsw1: true },
+  { value: '特定技能2号', label: '特定技能2号 (Tokutei Ginou 2 / SSW 2)', labelJa: '特定技能2号', isSsw1: false },
+  { value: '留学（アルバイト）', label: '留学（アルバイト）(Pelajar / Part-time)', labelJa: '留学（アルバイト）', isSsw1: false },
+  { value: '技術・人文知識・国際業務', label: '技術・人文知識・国際業務 (Visa Engineer / Gijinkoku)', labelJa: '技術・人文知識・国際業務', isSsw1: false },
+  { value: '特定活動', label: '特定活動 (Tokutei Katsudou)', labelJa: '特定活動', isSsw1: false },
+  { value: '家族滞在（アルバイト）', label: '家族滞在（アルバイト）(Visa Keluarga / Part-time)', labelJa: '家族滞在（アルバイト）', isSsw1: false },
+  { value: '永住者・定住者', label: '永住者・定住者 (Permanent / Long-term Resident)', labelJa: '永住者・定住者', isSsw1: false },
 ];
 
 export const ID_STATUS_OPTIONS = [
-  { value: '正社員', label: '正社員 (Karyawan Tetap)' },
-  { value: '契約社員', label: '契約社員 (Karyawan Kontrak)' },
-  { value: 'アルバイト', label: 'アルバイト (Part-time / Paruh Waktu)' },
-  { value: '家業', label: '家業 (Usaha Keluarga)' },
-  { value: '自営業', label: '自営業 (Wiraswasta)' },
-  { value: '実習（PKL）', label: '実習（PKL）(Praktik Kerja Lapangan)' },
-  { value: 'インターンシップ', label: 'インターンシップ (Magang / Internship)' },
+  { value: '正社員', label: '正社員 (Karyawan Tetap)', labelJa: '正社員' },
+  { value: '契約社員', label: '契約社員 (Karyawan Kontrak)', labelJa: '契約社員' },
+  { value: 'アルバイト', label: 'アルバイト (Part-time / Paruh Waktu)', labelJa: 'アルバイト' },
+  { value: '家業', label: '家業 (Usaha Keluarga)', labelJa: '家業' },
+  { value: '自営業', label: '自営業 (Wiraswasta)', labelJa: '自営業' },
+  { value: '実習（PKL）', label: '実習（PKL）(Praktik Kerja Lapangan)', labelJa: '実習（PKL）' },
+  { value: 'インターンシップ', label: 'インターンシップ (Magang / Internship)', labelJa: 'インターンシップ' },
 ];
 
 export const OTHER_COUNTRY_OPTIONS = [
@@ -122,10 +122,10 @@ export const OTHER_COUNTRY_OPTIONS = [
 ];
 
 export const OTHER_COUNTRY_STATUS_OPTIONS = [
-  { value: '海外就労（正社員）', label: '海外就労（正社員）(Pekerja Migran / Tetap)' },
-  { value: '海外就労（契約）', label: '海外就労（契約）(Pekerja Kontrak Luar Negeri)' },
-  { value: 'アルバイト', label: 'アルバイト (Part-time)' },
-  { value: 'インターンシップ', label: 'インターンシップ (Magang Luar Negeri)' },
+  { value: '海外就労（正社員）', label: '海外就労（正社員）(Pekerja Migran / Tetap)', labelJa: '海外就労（正社員）' },
+  { value: '海外就労（契約）', label: '海外就労（契約）(Pekerja Kontrak Luar Negeri)', labelJa: '海外就労（契約）' },
+  { value: 'アルバイト', label: 'アルバイト (Part-time)', labelJa: 'アルバイト' },
+  { value: 'インターンシップ', label: 'インターンシップ (Magang Luar Negeri)', labelJa: 'インターンシップ' },
 ];
 
 export interface JobPreset {
@@ -745,13 +745,13 @@ export const CERTIFICATE_PRESETS: CertificatePreset[] = [
 ];
 
 export const SCHOOL_TYPE_OPTIONS = [
-  { value: '小学校', label: '小学校 (SD / MI)', needsMajor: false },
-  { value: '中学校', label: '中学校 (SMP / MTs)', needsMajor: false },
-  { value: '高校', label: '高校 (SMA / MA)', needsMajor: false },
-  { value: '専門高校', label: '専門高校 (SMK — wajib isi jurusan)', needsMajor: true },
-  { value: '短期大学', label: '短期大学 (D3 / Diploma — wajib isi jurusan)', needsMajor: true },
-  { value: '大学', label: '大学 (S1 / Universitas — wajib isi jurusan)', needsMajor: true },
-  { value: '大学院', label: '大学院 (S2 / Pascasarjana — wajib isi jurusan)', needsMajor: true },
+  { value: '小学校', label: '小学校 (SD / MI)', labelJa: '小学校', needsMajor: false },
+  { value: '中学校', label: '中学校 (SMP / MTs)', labelJa: '中学校', needsMajor: false },
+  { value: '高校', label: '高校 (SMA / MA)', labelJa: '高校', needsMajor: false },
+  { value: '専門高校', label: '専門高校 (SMK — wajib isi jurusan)', labelJa: '専門高校（専攻必須）', needsMajor: true },
+  { value: '短期大学', label: '短期大学 (D3 / Diploma — wajib isi jurusan)', labelJa: '短期大学（専攻必須）', needsMajor: true },
+  { value: '大学', label: '大学 (S1 / Universitas — wajib isi jurusan)', labelJa: '大学（専攻必須）', needsMajor: true },
+  { value: '大学院', label: '大学院 (S2 / Pascasarjana — wajib isi jurusan)', labelJa: '大学院（専攻必須）', needsMajor: true },
 ] as const;
 
 export const SCHOOL_MAJOR_PRESETS = [
@@ -829,51 +829,57 @@ export const HOBBY_PRESETS = [
 ];
 
 export const VISION_SCALE_OPTIONS = [
-  { value: '2.0', label: '2.0 (Sangat tajam)' },
-  { value: '1.5', label: '1.5 (Sangat baik)' },
-  { value: '1.2', label: '1.2 (Baik sekali)' },
-  { value: '1.0', label: '1.0 (Normal / Standar)' },
-  { value: '0.9', label: '0.9' },
-  { value: '0.8', label: '0.8 (Minus ringan ~-0.25)' },
-  { value: '0.7', label: '0.7 (~-0.50)' },
-  { value: '0.6', label: '0.6 (~-0.75)' },
-  { value: '0.5', label: '0.5 (~-1.00)' },
-  { value: '0.4', label: '0.4 (~-1.25)' },
-  { value: '0.3', label: '0.3 (~-1.50)' },
-  { value: '0.2', label: '0.2 (~-2.00)' },
-  { value: '0.1', label: '0.1 (~-2.50 s/d -3.00)' },
-  { value: '0.1未満', label: '0.1未満 (Di bawah 0.1 / minus > -3.00)' },
+  { value: '2.0', label: '2.0 (Sangat tajam)', labelJa: '2.0（非常に良好）' },
+  { value: '1.5', label: '1.5 (Sangat baik)', labelJa: '1.5（良好）' },
+  { value: '1.2', label: '1.2 (Baik sekali)', labelJa: '1.2（良好）' },
+  { value: '1.0', label: '1.0 (Normal / Standar)', labelJa: '1.0（標準）' },
+  { value: '0.9', label: '0.9', labelJa: '0.9' },
+  { value: '0.8', label: '0.8 (Minus ringan ~-0.25)', labelJa: '0.8' },
+  { value: '0.7', label: '0.7 (~-0.50)', labelJa: '0.7' },
+  { value: '0.6', label: '0.6 (~-0.75)', labelJa: '0.6' },
+  { value: '0.5', label: '0.5 (~-1.00)', labelJa: '0.5' },
+  { value: '0.4', label: '0.4 (~-1.25)', labelJa: '0.4' },
+  { value: '0.3', label: '0.3 (~-1.50)', labelJa: '0.3' },
+  { value: '0.2', label: '0.2 (~-2.00)', labelJa: '0.2' },
+  { value: '0.1', label: '0.1 (~-2.50 s/d -3.00)', labelJa: '0.1' },
+  { value: '0.1未満', label: '0.1未満 (Di bawah 0.1 / minus > -3.00)', labelJa: '0.1未満' },
 ];
 
-export const GOAL_TEMPLATES: { id: string; labelId: string; jp: string }[] = [
+export const GOAL_TEMPLATES: { id: string; labelId: string; labelJa: string; jp: string }[] = [
   {
     id: 'food_fresh',
     labelId: 'Pengolahan Makanan — Fokus Keluarga & Kualitas',
+    labelJa: '飲食料品製造業（衛生管理・品質重視）',
     jp: '日本へ行く目的は、家族を経済的に支えながら、食品製造の現場で高い衛生管理や品質管理の技術を学ぶことです。これまでの経験を活かし、安全で安心な食品づくりに責任を持って一生懸命取り組み、御社に貢献したいと考えております。将来的には日本で得た知識と経験を活かし、母国でも食品分野で活躍したいです。',
   },
   {
     id: 'ex_japan_returnee',
     labelId: 'Eks-Jepang (技能実習 / 特定技能) — Siap Kerja & Beradaptasi',
+    labelJa: '来日経験あり（即戦力・職場適応）',
     jp: '以前、日本で働いた経験があり、日本の職場のルールやチームワーク、時間厳守の大切さを学びました。その経験を活かして、もう一度日本で長く安定して働きたいと考えております。日本の生活環境や文化にも慣れておりますので、新しい職場でも早く順応し、即戦力として会社に貢献できるよう努力いたします。',
   },
   {
     id: 'kaigo_care',
     labelId: 'Kaigo / Perawatan Lansia — Empati & Profesional',
+    labelJa: '介護（おもてなし・丁寧なケア）',
     jp: '日本の進んだ介護技術とおもてなしの心を学び、利用者様に寄り添った丁寧なケアを提供したいと考え、応募いたしました。笑顔と優しさを大切にし、職員の皆様と協力しながら信頼される介護スタッフを目指します。また、働きながら日本語能力もさらに向上させ、長く日本で活躍したいです。',
   },
   {
     id: 'manufacturing_tech',
     labelId: 'Manufaktur / Konstruksi / Otomotif — Teknik & Keselamatan',
+    labelJa: '製造・建設・整備（技術力・安全管理）',
     jp: '日本の高い技術力と徹底した安全管理・品質管理のもとで働き、自身の専門スキルを磨きたいと考えております。現場でのルールや報告・連絡・相談を徹底し、一つひとつの作業を正確かつ丁寧に行うことで、会社の生産性向上に貢献したいです。',
   },
   {
     id: 'service_hotel_resto',
     labelId: 'Restoran / Perhotelan — Pelayanan & Kebersihan',
+    labelJa: '外食・宿泊（接客マナー・衛生管理）',
     jp: '日本の丁寧な接客マナーと徹底した衛生管理を現場で学びたいと思い、日本での就労を志望いたしました。お客様に喜んでいただけるサービスを提供できるよう、明るい笑顔と誠実な姿勢で業務に取り組み、チームの一員として貢献していきたいと考えております。',
   },
   {
     id: 'agri_fishery',
     labelId: 'Pertanian / Perikanan / Kehutanan — Ketahanan Fisik & Tekun',
+    labelJa: '農業・漁業・林業（体力・粘り強さ）',
     jp: '体力と粘り強さには自信があり、日本の効率的な生産技術や品質管理の方法を現場で学びたいと考えております。季節や天候の変化にも柔軟に対応しながら、毎日の作業に真面目に取り組み、長く安定して会社のお役に立てるよう頑張ります。',
   },
 ];

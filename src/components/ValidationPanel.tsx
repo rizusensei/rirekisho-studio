@@ -6,32 +6,36 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import type { ValidationIssue } from '../types/rirekisho';
+import { fmt, getDict } from '../i18n';
+import type { UiLang, ValidationIssue } from '../types/rirekisho';
 
 interface ValidationPanelProps {
   issues: ValidationIssue[];
+  uiLang: UiLang;
   onAutoFix: (fixKey: NonNullable<ValidationIssue['autoFixKey']>) => void;
   onJumpToSection: (section: ValidationIssue['section']) => void;
 }
 
-const SECTION_LABELS: Record<ValidationIssue['section'], string> = {
-  profile: 'Data Diri',
-  travel: 'Riwayat Jepang & Sisa TG',
-  education: 'Pendidikan',
-  work: 'Riwayat Kerja & Visa',
-  certificates: 'Sertifikat',
-  family: 'Keluarga',
-  goal: 'Tujuan ke Jepang',
-  additional: 'Keterangan Tambahan',
-};
-
 export const ValidationPanel: React.FC<ValidationPanelProps> = ({
   issues,
+  uiLang,
   onAutoFix,
   onJumpToSection,
 }) => {
+  const t = getDict(uiLang).validation;
   const errors = issues.filter((i) => i.severity === 'error');
   const warnings = issues.filter((i) => i.severity === 'warning');
+
+  const sectionLabels: Record<ValidationIssue['section'], string> = {
+    profile: t.secProfile,
+    travel: t.secTravel,
+    education: t.secEducation,
+    work: t.secWork,
+    certificates: t.secCertificates,
+    family: t.secFamily,
+    goal: t.secGoal,
+    additional: t.secAdditional,
+  };
 
   const readinessScore = Math.max(
     0,
@@ -40,19 +44,18 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Score Summary Card */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
         <div className="flex items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Pre-Flight Quality Check (品質チェック)
+              {t.subtitle}
             </p>
             <h3 className="mt-0.5 text-lg font-bold text-slate-900">
               {errors.length === 0 && warnings.length === 0
-                ? 'Siap Kirim ke Perusahaan Jepang!'
+                ? t.readyTitle
                 : errors.length === 0
-                ? 'Hampir Sempurna — Cek Peringatan Ringan'
-                : `${errors.length} Kesalahan Wajib Diperbaiki`}
+                ? t.almostTitle
+                : fmt(t.errorTitle, { count: errors.length })}
             </h3>
           </div>
           <div className="flex flex-col items-end">
@@ -68,7 +71,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
               {readinessScore}%
             </span>
             <span className="text-[11px] font-medium text-slate-500">
-              {errors.length} Error · {warnings.length} Peringatan
+              {fmt(t.counts, { errors: errors.length, warnings: warnings.length })}
             </span>
           </div>
         </div>
@@ -91,10 +94,8 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
         <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-emerald-900">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
           <div className="text-sm">
-            <p className="font-semibold">Semua data terstandarisasi dan valid!</p>
-            <p className="mt-1 text-xs text-emerald-800">
-              Prefektur Jepang, jenis visa (在留資格), usia otomatis, format tanggal, tanda baca Jepang, dan kelengkapan dokumen sudah lolos pemeriksaan. Anda dapat langsung ekspor ke PDF atau Excel (.xlsx).
-            </p>
+            <p className="font-semibold">{t.allGoodTitle}</p>
+            <p className="mt-1 text-xs text-emerald-800">{t.allGoodDesc}</p>
           </div>
         </div>
       ) : (
@@ -127,7 +128,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
                             : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                         }`}
                       >
-                        {SECTION_LABELS[issue.section]}
+                        {sectionLabels[issue.section]}
                       </button>
                       <span
                         className={`text-xs font-semibold ${
@@ -150,7 +151,7 @@ export const ValidationPanel: React.FC<ValidationPanelProps> = ({
                         className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
                       >
                         <Wrench className="h-3.5 w-3.5" />
-                        Perbaiki Otomatis (1-Click Fix)
+                        {t.autoFixBtn}
                       </button>
                     )}
                   </div>

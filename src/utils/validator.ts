@@ -1,12 +1,17 @@
 import { ALL_PREFECTURES } from '../data/masterData';
-import type { RirekishoData, ValidationIssue } from '../types/rirekisho';
+import type { RirekishoData, UiLang, ValidationIssue } from '../types/rirekisho';
 import { deriveJapanTravelSummary, parseFlexibleDate } from './calculations';
 import { isKatakanaFurigana } from './katakana';
 
 const INDONESIAN_HINTS =
   /\b(tidak|apakah|sedang|dalam|perawatan|obat|karena|dengan|untuk|adalah|pengalaman|bekerja|perusahaan|saya|boleh|dihapus|membantu|pekerjaan)\b/i;
 
-export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
+export function validateRirekisho(
+  data: RirekishoData,
+  uiLang: UiLang = 'id'
+): ValidationIssue[] {
+  const ja = uiLang === 'ja';
+  const msg = (idText: string, jaText: string) => (ja ? jaText : idText);
   const issues: ValidationIssue[] = [];
 
   // 1. Profile checks
@@ -15,14 +20,17 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-name',
       severity: 'error',
       section: 'profile',
-      message: 'Nama lengkap (氏名) belum diisi.',
+      message: msg('Nama lengkap (氏名) belum diisi.', '氏名（パスポート表記）が未入力です。'),
     });
   } else if (data.fullName !== data.fullName.toUpperCase()) {
     issues.push({
       id: 'lowercase-name',
       severity: 'warning',
       section: 'profile',
-      message: 'Nama lengkap sebaiknya HURUF KAPITAL semua (sesuai paspor & standar sheet).',
+      message: msg(
+        'Nama lengkap sebaiknya HURUF KAPITAL semua (sesuai paspor & standar sheet).',
+        '氏名はすべて大文字アルファベット（パスポート表記）に統一することを推奨します。'
+      ),
       autoFixKey: 'uppercase_name',
     });
   }
@@ -32,15 +40,21 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-furigana',
       severity: 'error',
       section: 'profile',
-      message: 'ふりがな (Katakana nama) belum diisi.',
+      message: msg('ふりがな (Katakana nama) belum diisi.', 'ふりがな（カタカナ）が未入力です。'),
     });
   } else if (!isKatakanaFurigana(data.furigana)) {
     issues.push({
       id: 'invalid-furigana',
       severity: 'error',
       section: 'profile',
-      message: 'ふりがな mengandung huruf non-Katakana. Gunakan Katakana & tanda tengah 「・」.',
-      suggestion: 'Klik tombol "Auto Katakana" di sebelah kolom ふりがな.',
+      message: msg(
+        'ふりがな mengandung huruf non-Katakana. Gunakan Katakana & tanda tengah 「・」.',
+        'ふりがなにカタカナ以外の文字が含まれています。全角カタカナと中黒「・」を使用してください。'
+      ),
+      suggestion: msg(
+        'Klik tombol "Auto Katakana" di sebelah kolom ふりがな.',
+        'ふりがな欄の「自動カタカナ変換」ボタンをご利用ください。'
+      ),
     });
   }
 
@@ -49,7 +63,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-dob',
       severity: 'error',
       section: 'profile',
-      message: 'Tanggal lahir (生年月日) belum diisi sehingga usia tidak dapat dihitung otomatis.',
+      message: msg(
+        'Tanggal lahir (生年月日) belum diisi sehingga usia tidak dapat dihitung otomatis.',
+        '生年月日が未入力のため、年齢を自動計算できません。'
+      ),
     });
   }
 
@@ -58,7 +75,7 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-birthplace',
       severity: 'warning',
       section: 'profile',
-      message: 'Tempat lahir (出身地) masih kosong.',
+      message: msg('Tempat lahir (出身地) masih kosong.', '出身地が未入力です。'),
     });
   }
 
@@ -67,7 +84,7 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-address',
       severity: 'error',
       section: 'profile',
-      message: 'Alamat domisili saat ini (現住所) belum diisi.',
+      message: msg('Alamat domisili saat ini (現住所) belum diisi.', '現住所が未入力です。'),
     });
   }
 
@@ -76,30 +93,37 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-photo',
       severity: 'warning',
       section: 'profile',
-      message: 'Pas foto 3:4 belum diunggah.',
-      suggestion: 'Unggah & crop pas foto latar polos agar langsung masuk ke PDF & Excel.',
+      message: msg('Pas foto 3:4 belum diunggah.', '証明写真（3:4）が未登録です。'),
+      suggestion: msg(
+        'Unggah & crop pas foto latar polos agar langsung masuk ke PDF & Excel.',
+        '無地背景の証明写真をアップロードして3:4にトリミングすると、PDF・Excelへ自動反映されます。'
+      ),
     });
   }
 
-  // Vision check (reject diopters like -2.7 or comma 1,0)
-  for (const [label, val] of [
-    ['Kanan (右)', data.visionRight],
-    ['Kiri (左)', data.visionLeft],
+  for (const [labelId, labelJa, val] of [
+    ['Kanan (右)', '右', data.visionRight],
+    ['Kiri (左)', '左', data.visionLeft],
   ]) {
     if (!val.trim()) {
       issues.push({
-        id: `missing-vision-${label}`,
+        id: `missing-vision-${labelJa}`,
         severity: 'warning',
         section: 'profile',
-        message: `Visus mata ${label} belum diisi.`,
+        message: msg(
+          `Visus mata ${labelId} belum diisi.`,
+          `視力（${labelJa}）が未入力です。`
+        ),
       });
     } else if (val.includes('-')) {
       issues.push({
-        id: `negative-vision-${label}`,
+        id: `negative-vision-${labelJa}`,
         severity: 'error',
         section: 'profile',
-        message: `Visus mata ${label} memakai angka minus (${val}). Standar Jepang memakai skala visus 0.1–2.0, bukan dioptri minus.`,
-        suggestion: 'Pilih skala visus Jepang dari dropdown (mis. minus -2.5 ≈ 0.1).',
+        message: msg(
+          `Visus mata ${labelId} memakai angka minus (${val}). Standar Jepang memakai skala visus 0.1–2.0.`,
+          `視力（${labelJa}）にマイナス値（${val}）が入力されています。日本基準の視力（0.1〜2.0）を選択してください。`
+        ),
       });
     }
   }
@@ -109,7 +133,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'invalid-height',
       severity: 'error',
       section: 'profile',
-      message: 'Tinggi badan (身長) harus angka murni tanpa satuan "cm".',
+      message: msg(
+        'Tinggi badan (身長) harus angka murni tanpa satuan "cm".',
+        '身長は単位「cm」を除いた半角数字のみで入力してください。'
+      ),
     });
   }
 
@@ -118,7 +145,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'invalid-weight',
       severity: 'error',
       section: 'profile',
-      message: 'Berat badan (体重) harus angka murni tanpa satuan "kg".',
+      message: msg(
+        'Berat badan (体重) harus angka murni tanpa satuan "kg".',
+        '体重は単位「kg」を除いた半角数字のみで入力してください。'
+      ),
     });
   }
 
@@ -128,7 +158,7 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-edu',
       severity: 'error',
       section: 'education',
-      message: 'Riwayat pendidikan (最終学歴) masih kosong.',
+      message: msg('Riwayat pendidikan (最終学歴) masih kosong.', '最終学歴が未登録です。'),
     });
   }
 
@@ -139,7 +169,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: `edu-name-${edu.id}`,
         severity: 'error',
         section: 'education',
-        message: `Pendidikan #${n}: Nama sekolah belum diisi.`,
+        message: msg(
+          `Pendidikan #${n}: Nama sekolah belum diisi.`,
+          `学歴 #${n}：学校名が未入力です。`
+        ),
       });
     }
     const d1 = parseFlexibleDate(edu.startDate, false);
@@ -149,14 +182,20 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: `edu-date-${edu.id}`,
         severity: 'warning',
         section: 'education',
-        message: `Pendidikan #${n} (${edu.schoolName || edu.schoolType}): Tanggal masuk atau lulus belum lengkap.`,
+        message: msg(
+          `Pendidikan #${n} (${edu.schoolName || edu.schoolType}): Tanggal masuk atau lulus belum lengkap.`,
+          `学歴 #${n}（${edu.schoolName || edu.schoolType}）：入学年月または卒業年月が未入力です。`
+        ),
       });
     } else if (d1 > d2) {
       issues.push({
         id: `edu-date-order-${edu.id}`,
         severity: 'error',
         section: 'education',
-        message: `Pendidikan #${n} (${edu.schoolName}): Tanggal masuk lebih lambat daripada tanggal lulus.`,
+        message: msg(
+          `Pendidikan #${n} (${edu.schoolName}): Tanggal masuk lebih lambat daripada tanggal lulus.`,
+          `学歴 #${n}（${edu.schoolName}）：入学年月が卒業年月より後になっています。`
+        ),
       });
     } else {
       const years = (d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24 * 365.25);
@@ -165,15 +204,24 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
           id: `edu-dur-${edu.id}`,
           severity: 'warning',
           section: 'education',
-          message: `Pendidikan #${n} (小学校): Durasi ${years.toFixed(1)} tahun tampak tidak biasa (umumnya ~6 tahun). Mohon cek kembali.`,
+          message: msg(
+            `Pendidikan #${n} (小学校): Durasi ${years.toFixed(1)} tahun tampak tidak biasa (umumnya ~6 tahun).`,
+            `学歴 #${n}（小学校）：在籍期間が ${years.toFixed(1)} 年となっています（通常は約6年）。念のためご確認ください。`
+          ),
         });
       }
-      if ((edu.schoolType === '中学校' || edu.schoolType === '高校' || edu.schoolType === '専門高校') && (years < 2.2 || years > 4.5)) {
+      if (
+        (edu.schoolType === '中学校' || edu.schoolType === '高校' || edu.schoolType === '専門高校') &&
+        (years < 2.2 || years > 4.5)
+      ) {
         issues.push({
           id: `edu-dur-${edu.id}`,
           severity: 'warning',
           section: 'education',
-          message: `Pendidikan #${n} (${edu.schoolType}): Durasi ${years.toFixed(1)} tahun tampak tidak biasa (umumnya ~3 tahun). Mohon cek kembali.`,
+          message: msg(
+            `Pendidikan #${n} (${edu.schoolType}): Durasi ${years.toFixed(1)} tahun tampak tidak biasa (umumnya ~3 tahun).`,
+            `学歴 #${n}（${edu.schoolType}）：在籍期間が ${years.toFixed(1)} 年となっています（通常は約3年）。念のためご確認ください。`
+          ),
         });
       }
     }
@@ -186,12 +234,15 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: `edu-major-${edu.id}`,
         severity: 'error',
         section: 'education',
-        message: `Pendidikan #${n} (${edu.schoolType}): Jurusan (学科) dalam Bahasa Jepang wajib diisi.`,
+        message: msg(
+          `Pendidikan #${n} (${edu.schoolType}): Jurusan (学科) dalam Bahasa Jepang wajib diisi.`,
+          `学歴 #${n}（${edu.schoolType}）：専攻・学科（日本語）の入力が必須です。`
+        ),
       });
     }
   });
 
-  // 3. Work History checks (CRITICAL: Visa, Prefecture, Chronology, Gap/Overlap)
+  // 3. Work History checks
   let needsSort = false;
   let prevStart: Date | null = null;
   let prevEnd: Date | null = null;
@@ -203,7 +254,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: `work-company-${w.id}`,
         severity: 'error',
         section: 'work',
-        message: `Riwayat Kerja #${n}: Nama perusahaan belum diisi.`,
+        message: msg(
+          `Riwayat Kerja #${n}: Nama perusahaan belum diisi.`,
+          `職歴 #${n}：会社名が未入力です。`
+        ),
       });
     }
 
@@ -213,7 +267,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
           id: `work-pref-${w.id}`,
           severity: 'error',
           section: 'work',
-          message: `Riwayat Kerja #${n} (${w.companyName || 'Jepang'}): Prefektur resmi (都道府県) wajib dipilih agar tidak hilang/typo seperti "北海道県".`,
+          message: msg(
+            `Riwayat Kerja #${n} (${w.companyName || 'Jepang'}): Prefektur resmi (47 都道府県) wajib dipilih.`,
+            `職歴 #${n}（${w.companyName || '日本'}）：公式47都道府県から勤務地を選択してください。`
+          ),
         });
       }
       if (!w.visaOrStatus.trim()) {
@@ -221,7 +278,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
           id: `work-visa-${w.id}`,
           severity: 'error',
           section: 'work',
-          message: `Riwayat Kerja #${n} (${w.companyName || 'Jepang'}): Jenis Visa (在留資格) wajib dipilih (技能実習 / 特定技能1号 / dll.).`,
+          message: msg(
+            `Riwayat Kerja #${n} (${w.companyName || 'Jepang'}): Jenis Visa (在留資格) wajib dipilih.`,
+            `職歴 #${n}（${w.companyName || '日本'}）：在留資格（技能実習・特定技能1号など）を選択してください。`
+          ),
         });
       }
     } else if (!w.visaOrStatus.trim()) {
@@ -229,7 +289,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: `work-status-${w.id}`,
         severity: 'warning',
         section: 'work',
-        message: `Riwayat Kerja #${n} (${w.companyName || 'Lokal'}): Status kerja (正社員 / アルバイト / 家業) belum dipilih.`,
+        message: msg(
+          `Riwayat Kerja #${n} (${w.companyName || 'Lokal'}): Status kerja (正社員 / アルバイト / 家業) belum dipilih.`,
+          `職歴 #${n}（${w.companyName || '国内'}）：雇用区分（正社員・アルバイト・家業等）が未選択です。`
+        ),
       });
     }
 
@@ -238,7 +301,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: `work-desc-${w.id}`,
         severity: 'warning',
         section: 'work',
-        message: `Riwayat Kerja #${n}: Pekerjaan (仕事) atau Deskripsi (仕事内容) masih kosong.`,
+        message: msg(
+          `Riwayat Kerja #${n}: Pekerjaan (仕事) atau Deskripsi (仕事内容) masih kosong.`,
+          `職歴 #${n}：仕事（職種）または仕事内容が未入力です。`
+        ),
       });
     }
 
@@ -247,7 +313,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: `work-id-text-${w.id}`,
         severity: 'warning',
         section: 'work',
-        message: `Riwayat Kerja #${n}: Terdeteksi kata Bahasa Indonesia di kolom pekerjaan/deskripsi Jepang.`,
+        message: msg(
+          `Riwayat Kerja #${n}: Terdeteksi kata Bahasa Indonesia di kolom pekerjaan/deskripsi Jepang.`,
+          `職歴 #${n}：仕事・仕事内容欄にインドネシア語が残っている可能性があります。`
+        ),
       });
     }
 
@@ -261,14 +330,20 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: `work-date-${w.id}`,
         severity: 'error',
         section: 'work',
-        message: `Riwayat Kerja #${n} (${w.companyName}): Tanggal masuk atau keluar belum lengkap.`,
+        message: msg(
+          `Riwayat Kerja #${n} (${w.companyName}): Tanggal masuk atau keluar belum lengkap.`,
+          `職歴 #${n}（${w.companyName}）：入社年月または退職年月が未入力です。`
+        ),
       });
     } else if (d2 && d1 > d2) {
       issues.push({
         id: `work-date-order-${w.id}`,
         severity: 'error',
         section: 'work',
-        message: `Riwayat Kerja #${n} (${w.companyName}): Tanggal masuk lebih lambat daripada tanggal keluar.`,
+        message: msg(
+          `Riwayat Kerja #${n} (${w.companyName}): Tanggal masuk lebih lambat daripada tanggal keluar.`,
+          `職歴 #${n}（${w.companyName}）：入社年月が退職年月より後になっています。`
+        ),
       });
     } else if (d1 && d2) {
       if (prevStart && d1 < prevStart) {
@@ -279,7 +354,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
           id: `work-overlap-${w.id}`,
           severity: 'warning',
           section: 'work',
-          message: `Riwayat Kerja #${n} (${w.companyName}) tumpang tindih (overlap) waktunya dengan pekerjaan sebelumnya. Pastikan benar (mis. part-time bersamaan).`,
+          message: msg(
+            `Riwayat Kerja #${n} (${w.companyName}) tumpang tindih (overlap) waktunya dengan pekerjaan sebelumnya.`,
+            `職歴 #${n}（${w.companyName}）の期間が前の職歴と重複しています。兼業・アルバイト等でなければ年月をご確認ください。`
+          ),
         });
       }
       prevStart = d1;
@@ -292,19 +370,24 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'work-unsorted',
       severity: 'warning',
       section: 'work',
-      message: 'Urutan Riwayat Pekerjaan (職歴) belum kronologis dari yang paling lama ke terbaru.',
+      message: msg(
+        'Urutan Riwayat Pekerjaan (職歴) belum kronologis dari yang paling lama ke terbaru.',
+        '職歴の並び順が時系列（古い順）になっていません。'
+      ),
       autoFixKey: 'sort_work_history',
     });
   }
 
-  // SSW1 Ceiling Check
   const travel = deriveJapanTravelSummary(data);
   if (travel.ssw1Exceeded) {
     issues.push({
       id: 'ssw1-exceeded',
       severity: 'error',
       section: 'travel',
-      message: `Total masa kerja 特定技能1号 (${travel.ssw1UsedDays} hari) melebihi batas maksimal 5 tahun (1.825 hari). Mohon verifikasi tanggal visa!`,
+      message: msg(
+        `Total masa kerja 特定技能1号 (${travel.ssw1UsedDays} hari) melebihi batas maksimal 5 tahun (1.825 hari).`,
+        `特定技能1号の累計在留期間（約${travel.ssw1UsedDays}日）が上限の5年（1,825日）を超過しています。在留期間をご確認ください。`
+      ),
     });
   }
 
@@ -314,7 +397,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-certs',
       severity: 'warning',
       section: 'certificates',
-      message: 'Belum ada sertifikat (資格・免許) seperti JFT-Basic / JLPT / Ujian SSW.',
+      message: msg(
+        'Belum ada sertifikat (資格・免許) seperti JFT-Basic / JLPT / Ujian SSW.',
+        '資格・免許（JFT-Basic・JLPT・特定技能評価試験等）が未登録です。'
+      ),
     });
   } else {
     const hasJapaneseCert = data.certificates.some((c) =>
@@ -325,7 +411,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: 'missing-jp-cert',
         severity: 'warning',
         section: 'certificates',
-        message: 'Belum terdeteksi sertifikat Bahasa Jepang (JFT-Basic A2 / JLPT N4 ke atas).',
+        message: msg(
+          'Belum terdeteksi sertifikat Bahasa Jepang (JFT-Basic A2 / JLPT N4 ke atas).',
+          '日本語資格（JFT-Basic A2 / JLPT N4以上）が登録されていません。'
+        ),
       });
     }
   }
@@ -336,7 +425,7 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-family',
       severity: 'warning',
       section: 'family',
-      message: 'Susunan keluarga (家族構成) belum diisi.',
+      message: msg('Susunan keluarga (家族構成) belum diisi.', '家族構成が未入力です。'),
     });
   }
 
@@ -346,7 +435,7 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'missing-goal',
       severity: 'error',
       section: 'goal',
-      message: 'Tujuan ke Jepang (日本での目標) belum diisi.',
+      message: msg('Tujuan ke Jepang (日本での目標) belum diisi.', '日本での目標が未入力です。'),
     });
   } else {
     if (INDONESIAN_HINTS.test(data.goalInJapanJp)) {
@@ -354,7 +443,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: 'goal-indonesian',
         severity: 'error',
         section: 'goal',
-        message: 'Terdeteksi teks Bahasa Indonesia di kolom 日本での目標. Kolom ini harus murni Bahasa Jepang.',
+        message: msg(
+          'Terdeteksi teks Bahasa Indonesia di kolom 日本での目標. Kolom ini harus murni Bahasa Jepang.',
+          '「日本での目標」欄にインドネシア語が含まれています。日本語のみで記載してください。'
+        ),
       });
     }
     if (/[\u3040-\u30FF\u4E00-\u9FFF]\s*[.,]/.test(data.goalInJapanJp)) {
@@ -362,8 +454,14 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
         id: 'goal-latin-punct',
         severity: 'warning',
         section: 'goal',
-        message: 'Terdapat tanda titik/koma Latin (. atau ,) di tengah kalimat Jepang pada 日本での目標.',
-        suggestion: 'Gunakan tanda baca Jepang 「。」 dan 「、」 agar rapi.',
+        message: msg(
+          'Terdapat tanda titik/koma Latin (. atau ,) di tengah kalimat Jepang pada 日本での目標.',
+          '「日本での目標」に半角のピリオド・カンマ（. / ,）が混在しています。'
+        ),
+        suggestion: msg(
+          'Gunakan tanda baca Jepang 「。」 dan 「、」 agar rapi.',
+          '日本語の句読点「。」「、」に統一してください。'
+        ),
         autoFixKey: 'fix_japanese_punctuation',
       });
     }
@@ -374,11 +472,13 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'medical-indonesian',
       severity: 'error',
       section: 'additional',
-      message: 'Terdeteksi teks Bahasa Indonesia di 追加情報 (Keterangan Tambahan). Tulis dalam Bahasa Jepang agar terbaca perusahaan penerima.',
+      message: msg(
+        'Terdeteksi teks Bahasa Indonesia di 追加情報 (Keterangan Tambahan). Tulis dalam Bahasa Jepang.',
+        '「追加情報」欄にインドネシア語が残っています。受け入れ企業様向けに日本語で記載してください。'
+      ),
     });
   }
 
-  // Also check Latin punctuation in work descriptions
   const workHasLatinPunct = data.workHistory.some((w) =>
     /[\u3040-\u30FF\u4E00-\u9FFF]\s*[.,]/.test(w.jobDescriptionJp)
   );
@@ -387,7 +487,10 @@ export function validateRirekisho(data: RirekishoData): ValidationIssue[] {
       id: 'work-latin-punct',
       severity: 'warning',
       section: 'work',
-      message: 'Terdapat tanda titik/koma Latin (. atau ,) di deskripsi pekerjaan (仕事内容).',
+      message: msg(
+        'Terdapat tanda titik/koma Latin (. atau ,) di deskripsi pekerjaan (仕事内容).',
+        '仕事内容欄に半角のピリオド・カンマ（. / ,）が混在しています。'
+      ),
       autoFixKey: 'fix_japanese_punctuation',
     });
   }

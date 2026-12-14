@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   FileText,
   FolderOpen,
+  Globe,
   Languages,
   LayoutDashboard,
   PanelRightClose,
@@ -30,10 +31,12 @@ import {
   createSampleExJapanCandidate,
   createSampleFreshCandidate,
 } from './data/samples';
-import type { OutputMode, RirekishoData, ValidationIssue } from './types/rirekisho';
+import { fmt, getDict } from './i18n';
+import type { OutputMode, RirekishoData, UiLang, ValidationIssue } from './types/rirekisho';
 import { fixJapanesePunctuationInText, validateRirekisho } from './utils/validator';
 
 const STORAGE_KEY = 'rirekisho_studio_candidates_v1';
+const UI_LANG_STORAGE_KEY = 'rirekisho_studio_ui_lang_v1';
 
 function loadInitialCandidates(): RirekishoData[] {
   try {
@@ -50,10 +53,21 @@ function loadInitialCandidates(): RirekishoData[] {
   return [createSampleFreshCandidate(), createSampleExJapanCandidate()];
 }
 
+function loadInitialUiLang(): UiLang {
+  try {
+    const saved = localStorage.getItem(UI_LANG_STORAGE_KEY);
+    if (saved === 'ja' || saved === 'id') return saved;
+  } catch {
+    // ignore
+  }
+  return 'id';
+}
+
 export function App() {
   const [candidates, setCandidates] = useState<RirekishoData[]>(loadInitialCandidates);
   const [activeId, setActiveId] = useState<string>(() => loadInitialCandidates()[0].id);
   const [view, setView] = useState<'dashboard' | 'editor'>('dashboard');
+  const [uiLang, setUiLang] = useState<UiLang>(loadInitialUiLang);
   const [outputMode, setOutputMode] = useState<OutputMode>('bilingual');
   const [activeTab, setActiveTab] = useState<FormTabId>('profile');
   const [mobilePane, setMobilePane] = useState<'form' | 'preview'>('form');
@@ -65,6 +79,20 @@ export function App() {
   const [toast, setToast] = useState<string>('');
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
   const previewContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const dict = getDict(uiLang);
+  const a = dict.app;
+  const r = dict.roster;
+  const tt = dict.toasts;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(UI_LANG_STORAGE_KEY, uiLang);
+      document.documentElement.lang = uiLang;
+    } catch {
+      // ignore
+    }
+  }, [uiLang]);
 
   useEffect(() => {
     const el = previewContainerRef.current;
@@ -96,7 +124,7 @@ export function App() {
     [candidates, activeId]
   );
 
-  const issues = useMemo(() => validateRirekisho(activeData), [activeData]);
+  const issues = useMemo(() => validateRirekisho(activeData, uiLang), [activeData, uiLang]);
   const errorCount = issues.filter((i) => i.severity === 'error').length;
   const warningCount = issues.filter((i) => i.severity === 'warning').length;
 
@@ -118,15 +146,15 @@ export function App() {
   const handleAutoFix = (fixKey: NonNullable<ValidationIssue['autoFixKey']>) => {
     if (fixKey === 'uppercase_name') {
       updateActive((prev) => ({ ...prev, fullName: prev.fullName.toUpperCase() }));
-      showToast('Nama lengkap diubah ke HURUF KAPITAL.');
+      showToast(tt.upperName);
     } else if (fixKey === 'sort_work_history') {
       updateActive((prev) => ({
         ...prev,
-        workHistory: [...prev.workHistory].sort((a, b) =>
-          (a.startDate || '9999').localeCompare(b.startDate || '9999')
+        workHistory: [...prev.workHistory].sort((aItem, bItem) =>
+          (aItem.startDate || '9999').localeCompare(bItem.startDate || '9999')
         ),
       }));
-      showToast('Riwayat pekerjaan diurutkan secara kronologis.');
+      showToast(tt.sortedWork);
     } else if (fixKey === 'fix_japanese_punctuation') {
       updateActive((prev) => ({
         ...prev,
@@ -136,7 +164,7 @@ export function App() {
           jobDescriptionJp: fixJapanesePunctuationInText(w.jobDescriptionJp),
         })),
       }));
-      showToast('Tanda titik/koma Latin diperbaiki menjadi 「。」 dan 「、」.');
+      showToast(tt.fixedPunct);
     }
   };
 
@@ -148,7 +176,7 @@ export function App() {
     setActiveTab('profile');
     setView('editor');
     setRosterOpen(false);
-    showToast('Rirekisho kandidat baru dibuat.');
+    showToast(tt.created);
   };
 
   const handleOpenEditorFor = (id: string) => {
@@ -167,12 +195,12 @@ export function App() {
     setCandidates((prev) => [copy, ...prev]);
     setActiveId(copy.id);
     setRosterOpen(false);
-    showToast('Data kandidat berhasil diduplikasi.');
+    showToast(tt.duplicated);
   };
 
   const handleDeleteCandidate = (id: string) => {
     if (candidates.length <= 1) {
-      showToast('Minimal harus ada 1 data kandidat.');
+      showToast(tt.minOne);
       return;
     }
     const remaining = candidates.filter((c) => c.id !== id);
@@ -180,7 +208,7 @@ export function App() {
     if (activeId === id) {
       setActiveId(remaining[0].id);
     }
-    showToast('Kandidat dihapus.');
+    showToast(tt.deleted);
   };
 
   const handleExportExcel = async (target: RirekishoData = activeData) => {
@@ -188,14 +216,10 @@ export function App() {
       setExportingXlsx(true);
       const { exportRirekishoToExcel } = await import('./utils/exportExcel');
       await exportRirekishoToExcel(target, outputMode);
-      showToast(
-        `Berhasil ekspor Excel (.xlsx) versi ${
-          outputMode === 'japanese' ? 'Full Jepang' : 'Bilingual ID+JP'
-        }!`
-      );
+      showToast(outputMode === 'japanese' ? tt.exportedXlsxJa : tt.exportedXlsxBi);
     } catch (err) {
       console.error(err);
-      showToast('Gagal mengekspor Excel. Coba ulangi.');
+      showToast(tt.exportXlsxErr);
     } finally {
       setExportingXlsx(false);
     }
@@ -205,10 +229,10 @@ export function App() {
     try {
       const { exportCandidateListExcel } = await import('./utils/exportExcel');
       await exportCandidateListExcel(candidates);
-      showToast(`Rekap 候補者リスト (${candidates.length} kandidat) berhasil diunduh!`);
+      showToast(fmt(tt.exportedList, { count: candidates.length }));
     } catch (err) {
       console.error(err);
-      showToast('Gagal mengekspor 候補者リスト.');
+      showToast(tt.exportListErr);
     }
   };
 
@@ -217,12 +241,12 @@ export function App() {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(activeData.fullName || 'rirekisho').replace(/[^A-Za-z0-9]+/g, '_')}.json`;
-    a.click();
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${(activeData.fullName || 'rirekisho').replace(/[^A-Za-z0-9]+/g, '_')}.json`;
+    link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast('Backup JSON kandidat diunduh.');
+    showToast(tt.backupJson);
   };
 
   const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -243,12 +267,12 @@ export function App() {
           setActiveId(imported.id);
           setView('editor');
           setRosterOpen(false);
-          showToast(`Berhasil impor JSON: ${imported.fullName || 'Kandidat'}`);
+          showToast(fmt(tt.importedJson, { name: imported.fullName || a.candidateNew }));
         } else {
-          showToast('Format file JSON tidak dikenali.');
+          showToast(tt.invalidJson);
         }
       } catch {
-        showToast('Gagal membaca file JSON.');
+        showToast(tt.readJsonErr);
       }
     };
     reader.readAsText(file);
@@ -263,11 +287,7 @@ export function App() {
     setActiveId(created.id);
     setView('editor');
     setRosterOpen(false);
-    showToast(
-      kind === 'fresh'
-        ? 'Contoh Kandidat Fresh SSW dimuat.'
-        : 'Contoh Eks-Jepang (GJ + TG1) dimuat.'
-    );
+    showToast(kind === 'fresh' ? tt.sampleFreshLoaded : tt.sampleExJapanLoaded);
   };
 
   const handlePrintPdf = () => {
@@ -275,8 +295,11 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900">
-      {/* Hidden JSON File Input */}
+    <div
+      className={`min-h-screen flex flex-col bg-slate-100 text-slate-900 ${
+        view === 'editor' ? 'lg:h-screen lg:overflow-hidden' : ''
+      }`}
+    >
       <input
         ref={jsonInputRef}
         type="file"
@@ -285,25 +308,33 @@ export function App() {
         onChange={handleImportJson}
       />
 
-      {/* TOP COMMAND BAR (hidden on print) */}
-      <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5">
-          {/* Left: Brand, View Switcher (Dashboard / Editor), & Candidate Selector */}
-          <div className="flex flex-wrap items-center gap-2.5">
+      {/* TOP COMMAND BAR (shrink-0 prevents any overlap with panes below!) */}
+      <header
+        className={`no-print shrink-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md ${
+          view === 'dashboard' ? 'sticky top-0' : ''
+        }`}
+      >
+        <div className="mx-auto flex flex-wrap items-center justify-between gap-2 px-3.5 py-2">
+          {/* Left: Brand, View Switcher, & Candidate Selector */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setView('dashboard')}
-              className="flex items-center gap-2.5 text-left hover:opacity-90 transition"
+              className="flex items-center gap-2 text-left hover:opacity-90 transition"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-xs">
-                <FileText className="h-5 w-5" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-xs">
+                <FileText className="h-4 w-4" />
               </div>
               <div>
                 <h1 className="text-sm font-extrabold tracking-tight text-slate-900 leading-none">
                   Rirekisho Studio
                 </h1>
-                <p className="mt-0.5 text-[11px] font-medium text-slate-500">
-                  履歴書 Builder · 16 SSW &amp; 技能実習
+                <p
+                  className={`mt-0.5 text-[10px] font-medium text-slate-500 ${
+                    view === 'editor' ? 'hidden 2xl:block' : 'block'
+                  }`}
+                >
+                  {a.subtitle}
                 </p>
               </div>
             </button>
@@ -322,7 +353,7 @@ export function App() {
                 }`}
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
-                Dashboard
+                {a.navDashboard}
               </button>
               <button
                 type="button"
@@ -334,7 +365,7 @@ export function App() {
                 }`}
               >
                 <PenSquare className="h-3.5 w-3.5" />
-                Editor
+                {a.navEditor}
               </button>
             </div>
 
@@ -345,57 +376,89 @@ export function App() {
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left hover:border-emerald-400 hover:bg-emerald-50/40 transition"
               >
                 <FolderOpen className="h-4 w-4 text-emerald-700 shrink-0" />
-                <div className="max-w-[140px] sm:max-w-[180px]">
+                <div className="max-w-[130px] sm:max-w-[165px]">
                   <p className="truncate text-xs font-bold text-slate-900 leading-tight">
                     {activeData.candidateNo ? `#${activeData.candidateNo} ` : ''}
-                    {activeData.fullName || 'Kandidat Baru'}
+                    {activeData.fullName || a.candidateNew}
                   </p>
                   <p className="truncate text-[10px] text-slate-500 leading-tight">
-                    Ganti kandidat ({candidates.length})
+                    {fmt(a.switchCandidate, { count: candidates.length })}
                   </p>
                 </div>
               </button>
             )}
           </div>
 
-          {/* Right: Output Mode Toggle, Hide/Unhide Preview, Validation, Export */}
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Bilingual vs Full Japanese Toggle */}
+          {/* Right: UI Language Switch, Output Mode Toggle, Hide/Show Preview, Validation, Export */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* UI LANGUAGE SWITCHER (ID vs 日本語のみ) */}
+            <div
+              className="inline-flex items-center rounded-xl border border-indigo-200/80 bg-indigo-50/70 p-0.5"
+              title={uiLang === 'ja' ? '画面の表示言語を切り替え' : 'Ganti bahasa antarmuka aplikasi (UI)'}
+            >
+              <span className="px-1.5 text-[11px] font-bold text-indigo-700 inline-flex items-center gap-1">
+                <Globe className="h-3.5 w-3.5" />
+                <span className="hidden 2xl:inline">{a.uiLabel}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setUiLang('id')}
+                className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                  uiLang === 'id'
+                    ? 'bg-white text-indigo-800 shadow-xs'
+                    : 'text-indigo-700/70 hover:text-indigo-900'
+                }`}
+              >
+                {a.uiId}
+              </button>
+              <button
+                type="button"
+                onClick={() => setUiLang('ja')}
+                className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                  uiLang === 'ja'
+                    ? 'bg-white text-indigo-800 shadow-xs'
+                    : 'text-indigo-700/70 hover:text-indigo-900'
+                }`}
+              >
+                {a.uiJa}
+              </button>
+            </div>
+
+            {/* CV OUTPUT LANGUAGE TOGGLE (Bilingual vs Full 日本語) */}
             <div
               className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5"
-              title="Pilih bahasa label pada Preview, Excel (.xlsx), dan PDF"
+              title={a.outputTooltip}
             >
-              <span className="px-2 text-[11px] font-bold text-slate-500 hidden xl:inline-flex items-center gap-1">
+              <span className="px-1.5 text-[11px] font-bold text-slate-500 hidden 2xl:inline-flex items-center gap-1">
                 <Languages className="h-3.5 w-3.5" />
-                Output:
+                {a.outputLabel}
               </span>
               <button
                 type="button"
                 onClick={() => setOutputMode('bilingual')}
-                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
                   outputMode === 'bilingual'
                     ? 'bg-white text-emerald-800 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Bilingual (Sheet)
+                {a.outputBilingual}
               </button>
               <button
                 type="button"
                 onClick={() => setOutputMode('japanese')}
-                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
                   outputMode === 'japanese'
                     ? 'bg-white text-emerald-800 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Full 日本語
+                {a.outputJapanese}
               </button>
             </div>
 
             {view === 'editor' && (
               <>
-                {/* Hide / Unhide Live Preview Toggle (Desktop) */}
                 <button
                   type="button"
                   onClick={() => setShowPreview((v) => !v)}
@@ -404,22 +467,21 @@ export function App() {
                       ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                   }`}
-                  title={showPreview ? 'Sembunyikan panel Live Preview' : 'Tampilkan panel Live Preview'}
+                  title={showPreview ? a.hidePreviewTitle : a.showPreviewTitle}
                 >
                   {showPreview ? (
                     <>
                       <PanelRightClose className="h-4 w-4 text-slate-500" />
-                      Hide Preview
+                      {a.hidePreview}
                     </>
                   ) : (
                     <>
                       <PanelRightOpen className="h-4 w-4 text-emerald-700" />
-                      Show Preview
+                      {a.showPreview}
                     </>
                   )}
                 </button>
 
-                {/* Validation Status Pill */}
                 <button
                   type="button"
                   onClick={() => {
@@ -437,40 +499,38 @@ export function App() {
                   {errorCount > 0 ? (
                     <>
                       <AlertCircle className="h-3.5 w-3.5" />
-                      {errorCount} Error
+                      {fmt(a.statusError, { count: errorCount })}
                     </>
                   ) : warningCount > 0 ? (
                     <>
                       <AlertCircle className="h-3.5 w-3.5" />
-                      {warningCount} Cek
+                      {fmt(a.statusWarn, { count: warningCount })}
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Valid
+                      {a.statusValid}
                     </>
                   )}
                 </button>
 
-                {/* Export Excel */}
                 <button
                   type="button"
                   disabled={exportingXlsx}
                   onClick={() => handleExportExcel(activeData)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 transition active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 transition active:scale-[0.98]"
                 >
                   <FileSpreadsheet className="h-4 w-4" />
-                  {exportingXlsx ? 'Membuat...' : 'Export .xlsx'}
+                  {exportingXlsx ? a.exporting : a.exportXlsx}
                 </button>
 
-                {/* Print / Save as PDF */}
                 <button
                   type="button"
                   onClick={handlePrintPdf}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 transition active:scale-[0.98]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 transition active:scale-[0.98]"
                 >
                   <Printer className="h-4 w-4" />
-                  Cetak / PDF (A4)
+                  {a.printPdf}
                 </button>
               </>
             )}
@@ -485,25 +545,21 @@ export function App() {
                 type="button"
                 onClick={() => setMobilePane('form')}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition ${
-                  mobilePane === 'form'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
+                  mobilePane === 'form' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
                 }`}
               >
                 <PenSquare className="h-3.5 w-3.5" />
-                Isi Formulir
+                {a.mobileForm}
               </button>
               <button
                 type="button"
                 onClick={() => setMobilePane('preview')}
                 className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-bold transition ${
-                  mobilePane === 'preview'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
+                  mobilePane === 'preview' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
                 }`}
               >
                 <Eye className="h-3.5 w-3.5" />
-                Preview 履歴書
+                {a.mobilePreview}
               </button>
             </div>
           </div>
@@ -516,19 +572,15 @@ export function App() {
           <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl border-r border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <div>
-                <h2 className="text-base font-extrabold text-slate-900">
-                  Daftar Kandidat (LocalStorage)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Kelola banyak rirekisho &amp; ekspor rekap 候補者リスト sekaligus.
-                </p>
+                <h2 className="text-base font-extrabold text-slate-900">{r.title}</h2>
+                <p className="text-xs text-slate-500">{r.subtitle}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setRosterOpen(false)}
                 className="rounded-lg px-2.5 py-1 text-xs font-bold text-slate-500 hover:bg-slate-100"
               >
-                Tutup
+                {r.close}
               </button>
             </div>
 
@@ -539,7 +591,7 @@ export function App() {
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 transition"
               >
                 <Plus className="h-4 w-4" />
-                Kandidat Baru
+                {r.newCandidate}
               </button>
               <button
                 type="button"
@@ -547,7 +599,7 @@ export function App() {
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-50 transition"
               >
                 <Table2 className="h-4 w-4" />
-                Export 候補者リスト
+                {r.exportList}
               </button>
               <button
                 type="button"
@@ -555,7 +607,7 @@ export function App() {
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
               >
                 <Download className="h-3.5 w-3.5" />
-                Backup JSON Aktif
+                {r.backupJson}
               </button>
               <button
                 type="button"
@@ -563,14 +615,14 @@ export function App() {
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
               >
                 <Upload className="h-3.5 w-3.5" />
-                Impor JSON
+                {r.importJson}
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3 space-y-2">
               {candidates.map((c) => {
                 const isSelected = c.id === activeData.id;
-                const candIssues = validateRirekisho(c);
+                const candIssues = validateRirekisho(c, uiLang);
                 const cErr = candIssues.filter((i) => i.severity === 'error').length;
                 return (
                   <div
@@ -594,19 +646,24 @@ export function App() {
                             </span>
                           )}
                           {cErr === 0 ? (
-                            <span className="text-[10px] font-bold text-emerald-600">✓ Valid</span>
+                            <span className="text-[10px] font-bold text-emerald-600">
+                              {r.valid}
+                            </span>
                           ) : (
                             <span className="text-[10px] font-bold text-rose-600">
-                              {cErr} Error
+                              {fmt(r.errors, { count: cErr })}
                             </span>
                           )}
                         </div>
                         <p className="mt-1 truncate text-sm font-bold text-slate-900">
-                          {c.fullName || '(Belum ada nama)'}
+                          {c.fullName || r.unnamed}
                         </p>
                         <p className="truncate text-[11px] text-slate-500">
-                          {c.furigana || 'ふりがな未入力'} · {c.workHistory.length} 職歴 ·{' '}
-                          {c.certificates.length} 資格
+                          {c.furigana || r.noFurigana} ·{' '}
+                          {fmt(r.metaSummary, {
+                            work: c.workHistory.length,
+                            cert: c.certificates.length,
+                          })}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -617,7 +674,7 @@ export function App() {
                             handleDuplicateCandidate(c);
                           }}
                           className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200/70"
-                          title="Duplikasi"
+                          title={r.duplicateTitle}
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </button>
@@ -628,7 +685,7 @@ export function App() {
                             handleDeleteCandidate(c.id);
                           }}
                           className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
-                          title="Hapus"
+                          title={r.deleteTitle}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -640,7 +697,7 @@ export function App() {
             </div>
 
             <div className="border-t border-slate-200 bg-slate-50 p-3 space-y-1.5">
-              <p className="text-[11px] font-bold text-slate-600">Muat Contoh Template:</p>
+              <p className="text-[11px] font-bold text-slate-600">{r.loadSampleLabel}</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -648,7 +705,7 @@ export function App() {
                   className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                 >
                   <FileJson className="h-3.5 w-3.5 text-emerald-600" />
-                  Contoh Fresh SSW
+                  {r.sampleFresh}
                 </button>
                 <button
                   type="button"
@@ -656,7 +713,7 @@ export function App() {
                   className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                 >
                   <FileJson className="h-3.5 w-3.5 text-blue-600" />
-                  Contoh Eks-Jepang
+                  {r.sampleExJapan}
                 </button>
               </div>
             </div>
@@ -671,6 +728,7 @@ export function App() {
           <DashboardView
             candidates={candidates}
             activeId={activeData.id}
+            uiLang={uiLang}
             outputMode={outputMode}
             onOpenEditor={handleOpenEditorFor}
             onCreateNew={handleCreateCandidate}
@@ -683,14 +741,14 @@ export function App() {
           />
         </main>
       ) : (
-        <main className="no-print flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-          {/* LEFT PANE: GUIDED FORM (expands cleanly when preview is hidden) */}
+        <main className="no-print flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
+          {/* LEFT PANE: GUIDED FORM */}
           <section
             className={`${
               showPreview
                 ? 'lg:col-span-6 xl:col-span-6 border-r border-slate-200 bg-white'
                 : 'lg:col-span-12 bg-slate-100'
-            } lg:h-[calc(100vh-57px)] lg:overflow-hidden ${
+            } lg:h-full lg:min-h-0 lg:overflow-hidden ${
               mobilePane === 'form' ? 'block' : 'hidden lg:block'
             }`}
           >
@@ -704,6 +762,7 @@ export function App() {
               <RirekishoForm
                 data={activeData}
                 issues={issues}
+                uiLang={uiLang}
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
                 onChange={updateActive}
@@ -712,87 +771,85 @@ export function App() {
             </div>
           </section>
 
-          {/* RIGHT PANE: LIVE 1:1 A4 PREVIEW (togglable on desktop, always accessible via mobile tab) */}
+          {/* RIGHT PANE: LIVE 1:1 A4 PREVIEW */}
           <section
-            className={`lg:col-span-6 xl:col-span-6 flex-col bg-slate-200/75 lg:h-[calc(100vh-57px)] ${
+            className={`lg:col-span-6 xl:col-span-6 flex-col bg-slate-200/75 lg:h-full lg:min-h-0 lg:overflow-hidden ${
               mobilePane === 'preview' ? 'flex' : 'hidden'
             } ${showPreview ? 'lg:flex' : 'lg:hidden'}`}
           >
-              {/* Preview Mini Toolbar */}
-              <div className="flex items-center justify-between border-b border-slate-300/80 bg-slate-100/90 px-4 py-2">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
-                    Live Preview A4 (1:1 Sheet)
-                  </span>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    Mode: {outputMode === 'bilingual' ? 'Bilingual (ID + JP)' : 'Full Jepang (日本語のみ)'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewZoom((z) => {
-                        const cur = z === 'fit' ? Math.round(fitScale * 100) : z;
-                        return Math.max(55, cur - 10);
-                      })
-                    }
-                    className="rounded-md p-1 text-slate-600 hover:bg-slate-200"
-                    title="Perkecil"
-                  >
-                    <ZoomOut className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewZoom('fit')}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition ${
-                      previewZoom === 'fit'
-                        ? 'bg-emerald-700 text-white'
-                        : 'text-slate-700 hover:bg-slate-200'
-                    }`}
-                    title="Pas dengan lebar layar (Auto-Fit)"
-                  >
-                    {previewZoom === 'fit'
-                      ? `Fit (${Math.round(fitScale * 100)}%)`
-                      : `${previewZoom}%`}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewZoom((z) => {
-                        const cur = z === 'fit' ? Math.round(fitScale * 100) : z;
-                        return Math.min(125, cur + 10);
-                      })
-                    }
-                    className="rounded-md p-1 text-slate-600 hover:bg-slate-200"
-                    title="Perbesar"
-                  >
-                    <ZoomIn className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+            <div className="flex items-center justify-between border-b border-slate-300/80 bg-slate-100/90 px-4 py-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+                  {a.previewBadge}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {outputMode === 'bilingual' ? a.previewModeBi : a.previewModeJa}
+                </span>
               </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewZoom((z) => {
+                      const cur = z === 'fit' ? Math.round(fitScale * 100) : z;
+                      return Math.max(55, cur - 10);
+                    })
+                  }
+                  className="rounded-md p-1 text-slate-600 hover:bg-slate-200"
+                  title={a.zoomOut}
+                >
+                  <ZoomOut className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewZoom('fit')}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition ${
+                    previewZoom === 'fit'
+                      ? 'bg-emerald-700 text-white'
+                      : 'text-slate-700 hover:bg-slate-200'
+                  }`}
+                  title={a.zoomFitTitle}
+                >
+                  {previewZoom === 'fit'
+                    ? fmt(a.zoomFit, { pct: Math.round(fitScale * 100) })
+                    : `${previewZoom}%`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewZoom((z) => {
+                      const cur = z === 'fit' ? Math.round(fitScale * 100) : z;
+                      return Math.min(125, cur + 10);
+                    })
+                  }
+                  className="rounded-md p-1 text-slate-600 hover:bg-slate-200"
+                  title={a.zoomIn}
+                >
+                  <ZoomIn className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
 
-              {/* Scrollable A4 Paper Canvas */}
-              <div ref={previewContainerRef} className="flex-1 overflow-auto p-4">
+            <div ref={previewContainerRef} className="flex-1 overflow-auto p-4">
+              <div
+                className="mx-auto"
+                style={{
+                  width: `${Math.round(794 * effectiveScale)}px`,
+                }}
+              >
                 <div
-                  className="mx-auto"
+                  className="bg-white shadow-xl ring-1 ring-slate-300/90 p-5 sm:p-6 transition-transform"
                   style={{
-                    width: `${Math.round(794 * effectiveScale)}px`,
+                    width: '794px',
+                    minHeight: '1123px',
+                    transform: `scale(${effectiveScale})`,
+                    transformOrigin: 'top left',
                   }}
                 >
-                  <div
-                    className="bg-white shadow-xl ring-1 ring-slate-300/90 p-5 sm:p-6 transition-transform"
-                    style={{
-                      width: '794px',
-                      minHeight: '1123px',
-                      transform: `scale(${effectiveScale})`,
-                      transformOrigin: 'top left',
-                    }}
-                  >
-                    <RirekishoPreview data={activeData} outputMode={outputMode} />
-                  </div>
+                  <RirekishoPreview data={activeData} outputMode={outputMode} />
                 </div>
               </div>
+            </div>
           </section>
         </main>
       )}

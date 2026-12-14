@@ -19,9 +19,11 @@ import {
   OTHER_COUNTRY_STATUS_OPTIONS,
   PREFECTURE_GROUPS,
 } from '../data/masterData';
+import { getDict } from '../i18n';
 import type {
   JapanTripEntry,
   RirekishoData,
+  UiLang,
   WorkCountry,
   WorkHistoryEntry,
 } from '../types/rirekisho';
@@ -30,6 +32,7 @@ import { MonthYearInput } from './DateInputs';
 
 interface WorkHistorySectionProps {
   data: RirekishoData;
+  uiLang: UiLang;
   onChange: (updater: (prev: RirekishoData) => RirekishoData) => void;
 }
 
@@ -37,8 +40,14 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
   data,
+  uiLang,
   onChange,
 }) => {
+  const dict = getDict(uiLang);
+  const wText = dict.work;
+  const pText = dict.profile;
+  const ja = uiLang === 'ja';
+
   const [presetPickerOpenFor, setPresetPickerOpenFor] = useState<string | null>(null);
   const [presetIndustryFilter, setPresetIndustryFilter] = useState<string>(
     data.targetFieldId || 'ssw_food_manufacturing'
@@ -56,7 +65,12 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
       country,
       prefecture: country === 'JP' ? '東京都' : '',
       localLocation: country === 'OTHER' ? '台湾' : '',
-      visaOrStatus: country === 'JP' ? '技能実習2号' : country === 'ID' ? '正社員' : '海外就労（正社員）',
+      visaOrStatus:
+        country === 'JP'
+          ? '技能実習2号'
+          : country === 'ID'
+          ? '正社員'
+          : '海外就労（正社員）',
       jobTitleJp: '',
       jobDescriptionJp: '',
     };
@@ -124,6 +138,8 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
   const selectedIndustry =
     INDUSTRY_FIELDS.find((f) => f.id === presetIndustryFilter) || INDUSTRY_FIELDS[0];
 
+  const regionLabel = (r: string) => (ja ? r.split(' (')[0] : r);
+
   return (
     <div className="space-y-5">
       {/* Auto-Synced Japan Travel & Remaining Tokutei Ginou Summary */}
@@ -131,9 +147,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CalendarClock className="h-4 w-4 text-emerald-700" />
-            <h3 className="text-sm font-bold text-emerald-950">
-              Sinkronisasi Otomatis: 日本への渡航履歴 &amp; 特定技能残日数
-            </h3>
+            <h3 className="text-sm font-bold text-emerald-950">{wText.syncTitle}</h3>
           </div>
           <label className="inline-flex items-center gap-2 text-xs font-medium text-emerald-900 cursor-pointer">
             <input
@@ -147,25 +161,25 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
               }
               className="h-3.5 w-3.5 rounded accent-emerald-600"
             />
-            Tarik otomatis dari riwayat kerja Jepang
+            {wText.syncCheckbox}
           </label>
         </div>
 
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div className="rounded-lg bg-white/90 p-2.5 border border-emerald-100">
-            <p className="text-[11px] font-semibold text-slate-500">渡航時期 (Periode)</p>
+            <p className="text-[11px] font-semibold text-slate-500">{wText.periodLabel}</p>
             <p className="mt-0.5 text-xs font-bold text-slate-900 break-words">
               {travelSummary.periodDisplay}
             </p>
           </div>
           <div className="rounded-lg bg-white/90 p-2.5 border border-emerald-100">
-            <p className="text-[11px] font-semibold text-slate-500">渡航目的 (Visa &amp; Lokasi)</p>
+            <p className="text-[11px] font-semibold text-slate-500">{wText.purposeLabel}</p>
             <p className="mt-0.5 text-xs font-bold text-slate-900 break-words">
               {travelSummary.purposeDisplay}
             </p>
           </div>
           <div className="rounded-lg bg-white/90 p-2.5 border border-emerald-100">
-            <p className="text-[11px] font-semibold text-slate-500">特定技能残日数 (Sisa TG1)</p>
+            <p className="text-[11px] font-semibold text-slate-500">{wText.remainingLabel}</p>
             <p
               className={`mt-0.5 text-xs font-bold break-words ${
                 travelSummary.ssw1Exceeded ? 'text-rose-600' : 'text-emerald-800'
@@ -179,7 +193,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-              Override Manual 特定技能残日数 (Kosongkan agar otomatis)
+              {wText.overrideLabel}
             </label>
             <input
               type="text"
@@ -190,7 +204,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                   manualSswRemainingOverride: e.target.value,
                 }))
               }
-              placeholder="contoh : 残り3年2ヶ月（在留カード基準）"
+              placeholder={wText.overridePh}
               className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
             />
           </div>
@@ -201,16 +215,14 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100/70 transition"
             >
               <Plus className="h-3.5 w-3.5" />
-              Tambah Kunjungan Jepang Non-Kerja (留学/短期)
+              {wText.addExtraTrip}
             </button>
           </div>
         </div>
 
         {data.extraJapanTrips.length > 0 && (
           <div className="mt-3 space-y-2 border-t border-emerald-200 pt-3">
-            <p className="text-[11px] font-bold text-emerald-900">
-              Riwayat Keberangkatan Jepang Tambahan (Sekolah Bahasa / Wisata / Lainnya):
-            </p>
+            <p className="text-[11px] font-bold text-emerald-900">{wText.extraTripHeader}</p>
             {data.extraJapanTrips.map((trip) => (
               <div
                 key={trip.id}
@@ -218,9 +230,10 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
               >
                 <div className="sm:col-span-3">
                   <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
-                    Mulai (mm/yyyy)
+                    {wText.tripStart}
                   </label>
                   <MonthYearInput
+                    uiLang={uiLang}
                     value={trip.startDate}
                     onChange={(val) => updateExtraTrip(trip.id, { startDate: val })}
                     placeholder="mm/yyyy"
@@ -228,38 +241,47 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                 </div>
                 <div className="sm:col-span-3">
                   <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
-                    Selesai (mm/yyyy)
+                    {wText.tripEnd}
                   </label>
                   <MonthYearInput
+                    uiLang={uiLang}
                     value={trip.endDate}
                     onChange={(val) => updateExtraTrip(trip.id, { endDate: val })}
                     placeholder="mm/yyyy"
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-[10px] font-semibold text-slate-500">Tujuan / Visa</label>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                    {wText.tripPurpose}
+                  </label>
                   <select
                     value={trip.purpose}
                     onChange={(e) => updateExtraTrip(trip.id, { purpose: e.target.value })}
-                    className="mt-0.5 w-full rounded border border-slate-200 px-2 py-1 text-xs"
+                    className="w-full rounded border border-slate-200 px-2 py-1.5 text-xs"
                   >
-                    <option value="留学">留学 (Sekolah / Kuliah)</option>
-                    <option value="短期滞在（観光）">短期滞在（観光）(Wisata)</option>
-                    <option value="短期滞在（親族訪問）">短期滞在（親族訪問）(Keluarga)</option>
+                    <option value="留学">{ja ? '留学' : '留学 (Sekolah / Kuliah)'}</option>
+                    <option value="短期滞在（観光）">
+                      {ja ? '短期滞在（観光）' : '短期滞在（観光）(Wisata)'}
+                    </option>
+                    <option value="短期滞在（親族訪問）">
+                      {ja ? '短期滞在（親族訪問）' : '短期滞在（親族訪問）(Keluarga)'}
+                    </option>
                     <option value="技能実習">技能実習</option>
                     <option value="特定技能1号">特定技能1号</option>
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[10px] font-semibold text-slate-500">Prefektur</label>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                    {wText.tripPref}
+                  </label>
                   <select
                     value={trip.prefecture}
                     onChange={(e) => updateExtraTrip(trip.id, { prefecture: e.target.value })}
-                    className="mt-0.5 w-full rounded border border-slate-200 px-2 py-1 text-xs"
+                    className="w-full rounded border border-slate-200 px-2 py-1.5 text-xs"
                   >
-                    <option value="">-- Pilih --</option>
+                    <option value="">{wText.selectPlaceholder}</option>
                     {PREFECTURE_GROUPS.map((g) => (
-                      <optgroup key={g.region} label={g.region}>
+                      <optgroup key={g.region} label={regionLabel(g.region)}>
                         {g.items.map((p) => (
                           <option key={p.jp} value={p.jp}>
                             {p.jp}
@@ -274,7 +296,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                     type="button"
                     onClick={() => removeExtraTrip(trip.id)}
                     className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50"
-                    title="Hapus"
+                    title={wText.delete}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -288,12 +310,8 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
       {/* Work History Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">
-            職歴 (Riwayat Pekerjaan — Kolom Eksplisit 勤務地 &amp; 在留資格・区分)
-          </h3>
-          <p className="text-xs text-slate-500">
-            Wajib pisahkan lokasi/prefektur dan jenis visa agar perusahaan Jepang langsung memahami riwayat kandidat.
-          </p>
+          <h3 className="text-sm font-bold text-slate-900">{wText.sectionTitle}</h3>
+          <p className="text-xs text-slate-500">{wText.sectionDesc}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {data.workHistory.length > 1 && (
@@ -303,7 +321,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <ArrowDownUp className="h-3.5 w-3.5" />
-              Urutkan Kronologis
+              {wText.sortBtn}
             </button>
           )}
           <button
@@ -312,7 +330,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700 transition"
           >
             <Plus className="h-3.5 w-3.5" />
-            + Kerja di Jepang (日本)
+            {wText.addJp}
           </button>
           <button
             type="button"
@@ -320,7 +338,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-slate-800 transition"
           >
             <Plus className="h-3.5 w-3.5" />
-            + Kerja di Indonesia
+            {wText.addId}
           </button>
           <button
             type="button"
@@ -328,7 +346,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
           >
             <Plus className="h-3.5 w-3.5" />
-            + Negara Lain
+            {wText.addOther}
           </button>
         </div>
       </div>
@@ -337,10 +355,8 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
       {data.workHistory.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center">
           <Briefcase className="mx-auto h-7 w-7 text-slate-400" />
-          <p className="mt-2 text-sm font-semibold text-slate-700">Belum ada riwayat pekerjaan</p>
-          <p className="mt-1 text-xs text-slate-500">
-            Klik tombol di atas untuk menambah pengalaman kerja di Jepang (技能実習 / 特定技能) atau di Indonesia.
-          </p>
+          <p className="mt-2 text-sm font-semibold text-slate-700">{wText.emptyTitle}</p>
+          <p className="mt-1 text-xs text-slate-500">{wText.emptyDesc}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -362,9 +378,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                   <div className="flex items-center gap-2">
                     <span
                       className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                        isJP
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-800 text-white'
+                        isJP ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white'
                       }`}
                     >
                       {idx + 1}
@@ -372,9 +386,9 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                     <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
                       {(
                         [
-                          { id: 'JP', label: '日本 (Jepang)' },
-                          { id: 'ID', label: 'インドネシア' },
-                          { id: 'OTHER', label: '海外 (Lain)' },
+                          { id: 'JP', label: wText.countryJp },
+                          { id: 'ID', label: wText.countryId },
+                          { id: 'OTHER', label: wText.countryOther },
                         ] as const
                       ).map((tab) => (
                         <button
@@ -415,7 +429,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                     className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    Hapus
+                    {wText.delete}
                   </button>
                 </div>
 
@@ -423,20 +437,21 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                   <div className="sm:col-span-3">
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                      入社年月 (mm/yyyy) <span className="text-rose-500">*</span>
+                      {wText.startDate} <span className="text-rose-500">*</span>
                     </label>
                     <MonthYearInput
+                      uiLang={uiLang}
                       value={item.startDate}
                       onChange={(val) => updateWork(item.id, { startDate: val })}
-                      placeholder="contoh : 06/2023"
+                      placeholder={wText.startDatePh}
                     />
                   </div>
                   <div className="sm:col-span-3">
                     <div className="flex items-center justify-between mb-1">
                       <label className="text-[11px] font-semibold text-slate-600">
-                        退職年月 (mm/yyyy)
+                        {wText.endDate}
                       </label>
-                      <label className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 cursor-pointer">
+                      <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={item.isCurrent}
@@ -448,26 +463,27 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                           }
                           className="h-3 w-3 accent-emerald-600"
                         />
-                        現在
+                        {wText.current}
                       </label>
                     </div>
                     <MonthYearInput
+                      uiLang={uiLang}
                       disabled={item.isCurrent}
                       value={item.endDate}
                       onChange={(val) => updateWork(item.id, { endDate: val })}
-                      placeholder={item.isCurrent ? '現在 (Aktif)' : 'contoh : 06/2026'}
+                      placeholder={item.isCurrent ? wText.current : wText.endDatePh}
                     />
                   </div>
                   <div className="sm:col-span-6">
                     <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                       <Building2 className="mr-1 inline h-3 w-3" />
-                      会社名 (Nama Perusahaan) <span className="text-rose-500">*</span>
+                      {wText.companyName} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       value={item.companyName}
                       onChange={(e) => updateWork(item.id, { companyName: e.target.value })}
-                      placeholder={isJP ? 'contoh : 株式会社〇〇 (tanpa prefektur)' : 'contoh : PT. SUMBER MAKMUR'}
+                      placeholder={isJP ? wText.companyNameJpPh : wText.companyNameIdPh}
                       className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
@@ -478,7 +494,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
                       <MapPin className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />
-                      勤務地 ({isJP ? 'Prefektur Resmi Jepang — 47 都道府県' : isOther ? 'Negara / Kota' : 'Kota di Indonesia (Opsional)'})
+                      {isJP ? wText.locationJp : isOther ? wText.locationOther : wText.locationId}
                       {isJP && <span className="text-rose-500"> *</span>}
                     </label>
                     {isJP ? (
@@ -487,12 +503,12 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                         onChange={(e) => updateWork(item.id, { prefecture: e.target.value })}
                         className="w-full rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-900 focus:border-emerald-500 focus:outline-none"
                       >
-                        <option value="">-- Pilih 47 Prefektur Resmi --</option>
+                        <option value="">{wText.locationPrefPh}</option>
                         {PREFECTURE_GROUPS.map((g) => (
-                          <optgroup key={g.region} label={g.region}>
+                          <optgroup key={g.region} label={regionLabel(g.region)}>
                             {g.items.map((p) => (
                               <option key={p.jp} value={p.jp}>
-                                {p.jp} ({p.id})
+                                {ja ? p.jp : `${p.jp} (${p.id})`}
                               </option>
                             ))}
                           </optgroup>
@@ -509,10 +525,10 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                           onChange={(e) => updateWork(item.id, { localLocation: e.target.value })}
                           className="w-1/2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                         >
-                          <option value="">-- Negara --</option>
+                          <option value="">{wText.locationCountryPh}</option>
                           {OTHER_COUNTRY_OPTIONS.map((c) => (
                             <option key={c.jp} value={c.jp}>
-                              {c.jp} ({c.id})
+                              {ja ? c.jp : `${c.jp} (${c.id})`}
                             </option>
                           ))}
                         </select>
@@ -520,7 +536,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                           type="text"
                           value={item.localLocation}
                           onChange={(e) => updateWork(item.id, { localLocation: e.target.value })}
-                          placeholder="contoh : 台湾 / 韓国"
+                          placeholder={wText.locationOtherPh}
                           className="w-1/2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
                         />
                       </div>
@@ -529,7 +545,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                         type="text"
                         value={item.localLocation}
                         onChange={(e) => updateWork(item.id, { localLocation: e.target.value })}
-                        placeholder="contoh : ジャカルタ (kosong = インドネシア)"
+                        placeholder={wText.locationIdPh}
                         className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
                       />
                     )}
@@ -538,7 +554,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 mb-1">
                       <ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-emerald-600" />
-                      在留資格・区分 ({isJP ? 'Jenis Visa Resmi di Jepang' : 'Status Kepegawaian'})
+                      {isJP ? wText.visaJp : wText.visaOther}
                       <span className="text-rose-500"> *</span>
                     </label>
                     <select
@@ -548,33 +564,33 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                         isJP ? 'border-emerald-300' : 'border-slate-200'
                       }`}
                     >
-                      <option value="">-- Pilih Standar --</option>
+                      <option value="">{wText.visaPh}</option>
                       {isJP
                         ? JP_VISA_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
-                              {opt.label}
+                              {ja ? opt.labelJa : opt.label}
                             </option>
                           ))
                         : isOther
                         ? OTHER_COUNTRY_STATUS_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
-                              {opt.label}
+                              {ja ? opt.labelJa : opt.label}
                             </option>
                           ))
                         : ID_STATUS_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
-                              {opt.label}
+                              {ja ? opt.labelJa : opt.label}
                             </option>
                           ))}
                     </select>
                   </div>
                 </div>
 
-                {/* Row 3: Job Title & Job Description + Offline 16 SSW / Ginou Jisshuu Preset Picker */}
+                {/* Row 3: Job Title & Job Description + Offline Preset Picker */}
                 <div className="mt-3 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold text-slate-600">
-                      仕事 &amp; 仕事内容 (Pekerjaan &amp; Deskripsi dalam Bahasa Jepang)
+                      {wText.jobHeader}
                     </span>
                     <button
                       type="button"
@@ -582,7 +598,7 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                       className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 transition"
                     >
                       <Sparkles className="h-3 w-3" />
-                      {isPickerOpen ? 'Tutup Kamus Preset' : 'Pilih dari Kamus 16 SSW & 技能実習'}
+                      {isPickerOpen ? wText.closePresets : wText.openPresets}
                     </button>
                   </div>
 
@@ -590,23 +606,25 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <Globe2 className="h-3.5 w-3.5 text-emerald-700" />
-                        <span className="text-[11px] font-bold text-emerald-950">Pilih Bidang:</span>
+                        <span className="text-[11px] font-bold text-emerald-950">
+                          {wText.chooseField}
+                        </span>
                         <select
                           value={presetIndustryFilter}
                           onChange={(e) => setPresetIndustryFilter(e.target.value)}
                           className="flex-1 min-w-[200px] rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-xs font-medium"
                         >
-                          <optgroup label="── 16 Bidang Tokutei Ginou (特定技能) ──">
+                          <optgroup label={pText.optgroupSsw}>
                             {INDUSTRY_FIELDS.filter((f) => f.program === 'ssw').map((f) => (
                               <option key={f.id} value={f.id}>
-                                {f.nameJp} — {f.nameId}
+                                {ja ? f.nameJp : `${f.nameJp} — ${f.nameId}`}
                               </option>
                             ))}
                           </optgroup>
-                          <optgroup label="── Bidang 技能実習 & Umum Indonesia ──">
+                          <optgroup label={pText.optgroupGj}>
                             {INDUSTRY_FIELDS.filter((f) => f.program === 'ginou_jisshuu').map((f) => (
                               <option key={f.id} value={f.id}>
-                                {f.nameJp} — {f.nameId}
+                                {ja ? f.nameJp : `${f.nameJp} — ${f.nameId}`}
                               </option>
                             ))}
                           </optgroup>
@@ -629,12 +647,14 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-xs font-bold text-slate-900">{p.titleJp}</span>
-                              <span className="text-[11px] font-medium text-emerald-700">
-                                {p.titleId}
-                              </span>
+                              {!ja && (
+                                <span className="text-[11px] font-medium text-emerald-700">
+                                  {p.titleId}
+                                </span>
+                              )}
                             </div>
                             <p className="mt-1 text-[11px] text-slate-700">{p.descJp}</p>
-                            <p className="text-[10px] text-slate-400">{p.descId}</p>
+                            {!ja && <p className="text-[10px] text-slate-400">{p.descId}</p>}
                           </button>
                         ))}
                       </div>
@@ -644,25 +664,25 @@ export const WorkHistorySection: React.FC<WorkHistorySectionProps> = ({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                     <div className="sm:col-span-4">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        仕事 (Pekerjaan)
+                        {wText.jobTitle}
                       </label>
                       <input
                         type="text"
                         value={item.jobTitleJp}
                         onChange={(e) => updateWork(item.id, { jobTitleJp: e.target.value })}
-                        placeholder="contoh : 食品加工 / 介護職"
+                        placeholder={wText.jobTitlePh}
                         className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
                     <div className="sm:col-span-8">
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        仕事内容 (Deskripsi Tugas dalam Bahasa Jepang)
+                        {wText.jobDesc}
                       </label>
                       <input
                         type="text"
                         value={item.jobDescriptionJp}
                         onChange={(e) => updateWork(item.id, { jobDescriptionJp: e.target.value })}
-                        placeholder="contoh : 食材の仕込み、盛付・包装作業、清掃および衛生管理"
+                        placeholder={wText.jobDescPh}
                         className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs focus:border-emerald-500 focus:outline-none"
                       />
                     </div>
